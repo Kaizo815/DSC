@@ -21,17 +21,32 @@ const DragonCatalog = (() => {
   function validate(data, previous = []) {
     if (data?.schema !== 1 || !Array.isArray(data.rows) || data.rows.length < 3160 ||
         !Number.isSafeInteger(data.updated) || !/^[a-f0-9]{16}$/.test(data.revision) ||
-        !data.components?.black || !data.components?.pink) throw Error('Incomplete catalog');
+        !data.labels || !data.icons || !data.components?.black || !data.components?.pink ||
+        !data.components.champion || !data.components.zodiac) throw Error('Incomplete catalog');
+    const typeList = list => Array.isArray(list) && list.length > 0 && list.length <= 8 &&
+      new Set(list).size === list.length && list.every(t => typeof t === 'string' &&
+        Object.hasOwn(data.labels, t) && typeof data.labels[t] === 'string' && data.labels[t].length);
+    if (!Object.values(data.components).every(typeList)) throw Error('Invalid components');
     const seen = new Set();
+    const named = new Set();
     for (const row of data.rows) {
       if (!Number.isSafeInteger(row.id) || row.id <= 0 || seen.has(row.id) ||
           typeof row.name !== 'string' || !row.name || typeof row.zh !== 'string' || !row.zh ||
-          !ranks[row.rarity] || !Number.isSafeInteger(row.date) ||
+          !Number.isInteger(row.rarity) || !ranks[row.rarity] || !Number.isSafeInteger(row.date) || row.date < 0 ||
           row.date > data.updated || !Number.isSafeInteger(row.seconds) || row.seconds < 0 ||
-          !Array.isArray(row.types) || !row.types.length || new Set(row.types).size !== row.types.length ||
-          row.types.some(key => !Object.hasOwn(data.labels, key))) throw Error('Invalid catalog row');
+          !typeList(row.types) || ![1, 2].includes(row.board ?? 1) ||
+          (row.level !== undefined && (!Number.isInteger(row.level) || row.level < 0)) ||
+          (row.exclusive && !row.rules)) throw Error('Invalid catalog row');
+      if (row.rules !== undefined) {
+        if (!Array.isArray(row.rules) || row.rules.length < 2) throw Error('Incomplete recipe');
+        for (const spec of row.rules) {
+          if (Number.isSafeInteger(spec)) named.add(spec);
+          else if (!typeList(spec)) throw Error('Invalid recipe');
+        }
+      }
       seen.add(row.id);
     }
+    for (const id of named) if (!seen.has(id)) throw Error('Missing named parent');
     if (previous.some(d => !seen.has(d.gameId ?? d.id))) throw Error('Missing existing dragons');
   }
 
@@ -63,28 +78,21 @@ const DragonCatalog = (() => {
     return [hours && hours + '小时', minutes && minutes + '分', rest && rest + '秒'].filter(Boolean).join('');
   }
 
+  // Preserve catalog order within each exact set, including ticket order.
+  function exactIndex(dragons) {
+    const key = types => types.slice().sort().join('/');
+    const index = new Map();
+    for (const d of dragons) {
+      const k = key(d.definition.types);
+      if (!index.has(k)) index.set(k, []);
+      index.get(k).push(d);
+    }
+    return types => types.length ? index.get(key(types)) || [] : dragons;
+  }
+
   function day(seconds) {
     if (!seconds) return '';
     return new Date((seconds + 28800) * 1000).toISOString().slice(0, 10).replaceAll('-', '.');
-  }
-
-  function imageFallback(image, dragon, stage) {
-    // A few releases use "-1" for the first stage. Never substitute another stage.
-    const options = [];
-    if (dragon.definition.slug) options.push(art(dragon.gameId, stage));
-    if (stage === 1) options.push(art(dragon.gameId, stage, true));
-    image.referrerPolicy = 'no-referrer';
-    image.onerror = () => {
-      if (options.length) {
-        image.src = options.shift();
-        return;
-      }
-      image.onerror = null;
-      const missing = document.createElement('span');
-      missing.className = 'missing';
-      missing.textContent = '暂无图片';
-      image.replaceWith(missing);
-    };
   }
 
   async function check(current, previous) {
@@ -105,5 +113,5 @@ const DragonCatalog = (() => {
     }
   }
 
-  return { parse, validate, unpack, check, duration, day, imageFallback, stages };
+  return { parse, validate, unpack, check, duration, day, art, stages, exactIndex };
 })();

@@ -1,8 +1,9 @@
-importScripts('./catalog.js?v=20261227-sync1');
-const CACHE_NAME = 'dragon-story-shell-v16';
+importScripts('./catalog.js?v=20261227-plan1');
+const CACHE_NAME = 'dragon-story-shell-v17';
 const CORE_FILES = [
-  './', './index.html', './style.css?v=20261227-sync1', './snapshot.js',
-  './ticket-dragons.js?v=20260727-lang1', './catalog.js?v=20261227-sync1', './app.js?v=20261227-sync1',
+  './', './index.html', './style.css?v=20261227-plan1', './snapshot.js',
+  './breeding.js?v=20261227-plan1', './breeding-worker.js?v=20261227-plan1',
+  './ticket-dragons.js?v=20260727-lang1', './catalog.js?v=20261227-plan1', './app.js?v=20261227-plan1',
 ];
 const root = new URL('./', self.location);
 const snapshot = new URL('snapshot.js', root).href;
@@ -36,7 +37,7 @@ async function fresh(request, key, manual) {
       const current = await cache.match(key);
       const previous = current && DragonCatalog.parse(await current.clone().text());
       const incoming = DragonCatalog.parse(await response.clone().text());
-      if (previous && incoming.updated < previous.updated) return current;
+      if (previous && incoming.updated < previous.updated) throw Error('Stale snapshot');
       DragonCatalog.validate(incoming, previous?.rows);
       if (previous?.revision === incoming.revision) return response;
     }

@@ -122,6 +122,8 @@ def public_row(item, original, checked):
             if item[key]:
                 row[key] = item[key]
         if item["rules"]:
+            if len(item["rules"]) < 2:
+                raise ValueError(f"Incomplete breeding requirement for #{ident}")
             row["rules"] = [p if type(p) is int and p > 0 else type_names(p) for p in item["rules"]]
         if item["exclusive"] and not row.get("rules"):
             raise ValueError(f"Missing special breeding requirement for #{ident}")
@@ -160,7 +162,17 @@ def build(export, previous=None):
     components = {type_names([k])[0]: type_names(v) for k, v in sorted(export["components"].items())}
     if not {"black", "pink", "champion", "zodiac"}.issubset(components):
         raise ValueError("Missing composite definitions")
-    keys = sorted({t for x in rows for t in x["types"]})
+    keys = {t for x in rows for t in x["types"]}
+    for parts in components.values():
+        keys.update(parts)
+    for row in rows:
+        for requirement in row.get("rules", []):
+            if type(requirement) is int:
+                if requirement not in ids:
+                    raise ValueError(f"Unknown parent for #{row['id']}")
+            else:
+                keys.update(requirement)
+    keys = sorted(keys)
     labels = {key: ALIASES.get(key, key.capitalize()) for key in keys}
     payload = dict(schema=SCHEMA, labels=labels, icons={k: icons[k] for k in sorted(icons)},
                    components=components, rows=rows)

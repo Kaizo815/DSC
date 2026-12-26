@@ -1,0 +1,17 @@
+{
+  "name": "dragon-story-catalog",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test catalog.test.cjs breeding.test.cjs"
+  },
+  "dependencies": {
+    "@ant-design/icons": "6.3.4",
+    "antd": "6.7.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
