@@ -30,6 +30,7 @@ let catalogueMode = 'all';
 let language = 'en';
 const selectedRarities = new Set();
 const selectedElements = new Set();
+const exactElements = q('element-exact');
 let visibleCount = PAGE_SIZE;
 let imageObserver = null;
 
@@ -339,13 +340,16 @@ function refreshElementPicker() {
   });
   const label = document.createElement('span');
   if (selectedElements.size === 0) label.textContent = '\u6240\u6709\u5c5e\u6027';
-  else if (selectedElements.size === 1) label.textContent = [...selectedElements][0];
+  else if (selectedElements.size === 1) label.textContent = (exactElements.checked ? '仅 ' : '') + [...selectedElements][0];
+  else if (exactElements.checked) label.textContent = `仅这 ${selectedElements.size} 种`;
   else label.textContent = `\u5df2\u9009 ${selectedElements.size} \u4e2a\u5c5e\u6027`;
   toggle.append(label);
   const arrow = document.createElement('span');
   arrow.textContent = ' \u25be';
   toggle.append(arrow);
-  toggle.title = selectedElements.size ? [...selectedElements].join('\u3001') : '\u53ef\u591a\u9009';
+  const mode = exactElements.checked ? '完全匹配' : '包含所选';
+  toggle.title = selectedElements.size ? `${mode} · ${[...selectedElements].join('、')}` : '所有属性，可多选';
+  toggle.setAttribute('aria-label', `属性筛选，${toggle.title}`);
   q('element-options').querySelectorAll('.element-choice').forEach(button => {
     const selected = button.dataset.value ? selectedElements.has(button.dataset.value) : selectedElements.size === 0;
     button.classList.toggle('selected', selected);
@@ -395,6 +399,10 @@ function buildRarityPicker() {
 
 function buildElementPicker() {
   const panel = q('element-options');
+  exactElements.addEventListener('change', () => {
+    refreshElementPicker();
+    resetAndDraw();
+  });
   const addChoice = (value, label) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -577,11 +585,14 @@ function matchingDragons() {
   const catalogue = catalogueMode === 'ticket' ? ticketDragons : all;
   const term = q('search').value.trim().toLowerCase();
   const activeGroup = activeFavouriteGroupId ? favouriteGroupById(activeFavouriteGroupId) : null;
+  const elements = [...selectedElements];
+  const exact = exactElements.checked && elements.length > 0;
   return catalogue.filter(dragon => {
     const key = dragonKey(dragon);
     return (!onlyFavourites || (activeGroup ? activeGroup.members.has(key) : favourites.has(key))) &&
       (selectedRarities.size === 0 || selectedRarities.has(dragon.rarity)) &&
-      [...selectedElements].every(element => dragon.elements.includes(element)) &&
+      (!exact || dragon.elements.length === elements.length) &&
+      elements.every(element => dragon.elements.includes(element)) &&
       (!term || [dragon.name, dragon.nameZh, dragon.title, dragon.rarity, dragon.rarityZh, ...dragon.elements].join(' ').toLowerCase().includes(term));
   });
 }
@@ -735,5 +746,5 @@ refreshLanguageUi();
 draw();
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=20260824-favourite-groups1', { scope: './' }).catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=20261227-exact-elements1', { scope: './' }).catch(() => {}));
 }
