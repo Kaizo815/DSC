@@ -1,19 +1,10 @@
-function addFullscreenWatermark() {
-  const overlay = document.createElement('div');
-  overlay.className = 'watermark-overlay';
-  overlay.setAttribute('aria-hidden', 'true');
-  for (let i = 0; i < 42; i += 1) {
-    const item = document.createElement('span');
-    item.textContent = '@\u9f99\u65cf\u7269\u8bed\u4ea4\u6d41Q\u7fa4 140614920';
-    overlay.append(item);
-  }
-  document.body.append(overlay);
-}
-
-const all = window.DRAGONS;
+let all = window.DRAGONS = DragonCatalog.unpack(window.DSC_DATA);
 const ticketNames = window.TICKET_DRAGON_NAMES || [];
-const dragonsByExactName = new Map(all.map(dragon => [dragon.name, dragon]));
-const ticketDragons = ticketNames.map(name => dragonsByExactName.get(name)).filter(Boolean);
+function ticketList(dragons) {
+  const byName = new Map(dragons.map(dragon => [dragon.name, dragon]));
+  return ticketNames.map(name => byName.get(name)).filter(Boolean);
+}
+let ticketDragons = ticketList(all);
 if (ticketDragons.length !== ticketNames.length) console.error('Ticket Temple dragon mapping is incomplete.');
 const q = id => document.getElementById(id);
 const grid = q('grid');
@@ -27,6 +18,7 @@ let onlyFavourites = false;
 let activeFavouriteGroupId = null;
 let groupDialogDragon = null;
 let catalogueMode = 'all';
+let newestFirst = false;
 let language = 'en';
 const selectedRarities = new Set();
 const selectedElements = new Set();
@@ -34,13 +26,6 @@ const exactElements = q('element-exact');
 let visibleCount = PAGE_SIZE;
 let imageObserver = null;
 
-const eyebrow = document.querySelector('.eyebrow');
-if (eyebrow) {
-  const notice = document.createElement('span');
-  notice.textContent = ' \u00b7 \u4ec5\u4f9b\u67e5\u9605 \u00b7 \u7981\u6b62\u5546\u4e1a\u7528\u9014';
-  notice.style.cssText = 'font-weight:700;letter-spacing:.45px;opacity:1';
-  eyebrow.append(notice);
-}
 
 try {
   favourites = new Set(JSON.parse(localStorage.getItem(storageKey) || '[]'));
@@ -113,17 +98,10 @@ const rarityFor = dragon => language === 'zh' ? dragon.rarityZh : dragon.rarity;
 const isChinese = () => language === 'zh';
 
 const rarityValues = [...new Set(all.map(dragon => dragon.rarity))].sort();
-const elementValues = [...new Set(all.flatMap(dragon => dragon.elements))].sort();
-
-const elementIcons = new Map();
-for (const dragon of all) {
-  dragon.elements.forEach((element, index) => {
-    if (!elementIcons.has(element) && dragon.elementImages?.[index]) elementIcons.set(element, dragon.elementImages[index]);
-  });
-}
+let elementValues = Object.values(window.DSC_DATA.labels).sort();
 
 function iconFor(element) {
-  const path = elementIcons.get(element);
+  const path = window.DSC_DATA.icons[element];
   if (!path) return null;
   const image = document.createElement('img');
   image.src = path;
@@ -307,6 +285,7 @@ function refreshCatalogueTabs() {
   const allButton = q('all-catalog-toggle');
   const ticketButton = q('ticket-catalog-toggle');
   const ticketActive = catalogueMode === 'ticket';
+  q('newest-first').hidden = ticketActive;
   allButton.classList.toggle('active', !ticketActive);
   ticketButton.classList.toggle('active', ticketActive);
   allButton.setAttribute('aria-pressed', String(!ticketActive));
@@ -397,12 +376,9 @@ function buildRarityPicker() {
   refreshRarityPicker();
 }
 
-function buildElementPicker() {
+function populateElements() {
   const panel = q('element-options');
-  exactElements.addEventListener('change', () => {
-    refreshElementPicker();
-    resetAndDraw();
-  });
+  panel.querySelectorAll('.element-choice').forEach(button => button.remove());
   const addChoice = (value, label) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -424,6 +400,16 @@ function buildElementPicker() {
   };
   addChoice('', '\u6240\u6709\u5c5e\u6027');
   elementValues.forEach(value => addChoice(value, value));
+  refreshElementPicker();
+}
+
+function buildElementPicker() {
+  const panel = q('element-options');
+  populateElements();
+  exactElements.addEventListener('change', () => {
+    refreshElementPicker();
+    resetAndDraw();
+  });
   q('element-toggle').addEventListener('click', () => {
     const open = panel.hidden;
     setPickerOpen('rarity-options', 'rarity-toggle', false);
@@ -567,8 +553,9 @@ function resetImageObserver() {
   }, { rootMargin: '900px 0px' });
 }
 
-function deferredImage(src, alt) {
+function deferredImage(src, alt, dragon, stage) {
   const image = document.createElement('img');
+  DragonCatalog.imageFallback(image, dragon, stage);
   image.alt = alt;
   image.loading = 'lazy';
   image.decoding = 'async';
@@ -587,14 +574,16 @@ function matchingDragons() {
   const activeGroup = activeFavouriteGroupId ? favouriteGroupById(activeFavouriteGroupId) : null;
   const elements = [...selectedElements];
   const exact = exactElements.checked && elements.length > 0;
-  return catalogue.filter(dragon => {
+  const matches = catalogue.filter(dragon => {
     const key = dragonKey(dragon);
     return (!onlyFavourites || (activeGroup ? activeGroup.members.has(key) : favourites.has(key))) &&
       (selectedRarities.size === 0 || selectedRarities.has(dragon.rarity)) &&
       (!exact || dragon.elements.length === elements.length) &&
       elements.every(element => dragon.elements.includes(element)) &&
-      (!term || [dragon.name, dragon.nameZh, dragon.title, dragon.rarity, dragon.rarityZh, ...dragon.elements].join(' ').toLowerCase().includes(term));
+      (!term || [dragon.name, dragon.nameZh, dragon.title, dragon.gameId, dragon.rarity, dragon.rarityZh, ...dragon.elements].join(' ').toLowerCase().includes(term));
   });
+  if (newestFirst && catalogueMode === 'all') matches.sort((a, b) => b.release - a.release || b.gameId - a.gameId);
+  return matches;
 }
 
 function cardFor(dragon) {
@@ -610,6 +599,12 @@ function cardFor(dragon) {
   factLabels[0].textContent = '\u5c5e\u6027';
   factLabels[1].textContent = '\u7a00\u6709\u5ea6';
   node.querySelector('.rarity').textContent = rarityFor(dragon);
+  node.querySelector('.incubation').textContent = DragonCatalog.duration(dragon.seconds);
+  const date = node.querySelector('.release-date');
+  if (dragon.release && newestFirst && catalogueMode === 'all') {
+    date.textContent = DragonCatalog.day(dragon.release) + ' 发布';
+    date.hidden = false;
+  }
   const elements = node.querySelector('.elements');
   dragon.elements.forEach((name, index) => {
     const span = document.createElement('span');
@@ -626,10 +621,10 @@ function cardFor(dragon) {
     elements.append(span);
   });
   const forms = node.querySelector('.forms');
-  for (const stage of ['Baby', 'Juvenile', 'Adult', 'Epic']) {
+  for (const [i, stage] of DragonCatalog.stages.entries()) {
     const figure = document.createElement('figure');
     figure.className = 'form';
-    if (dragon.forms?.[stage]) figure.append(deferredImage(dragon.forms[stage], `${nameFor(dragon)} - ${stage}`));
+    if (dragon.forms?.[stage]) figure.append(deferredImage(dragon.forms[stage], `${nameFor(dragon)} - ${stage}`, dragon, i + 1));
     else {
       const missing = document.createElement('div');
       missing.className = 'missing';
@@ -681,6 +676,56 @@ function draw() {
   loadMore.style.display = remaining > 0 ? 'block' : 'none';
   if (remaining > 0) loadMore.textContent = `\u52a0\u8f7d\u66f4\u591a\uff08\u8fd8\u6709 ${remaining.toLocaleString()} \u6761\uff09`;
 }
+
+function showDate() {
+  q('catalog-date').textContent = '数据更新于 ' + DragonCatalog.day(window.DSC_DATA.updated);
+}
+
+q('newest-first').addEventListener('click', () => {
+  newestFirst = !newestFirst;
+  q('newest-first').setAttribute('aria-pressed', String(newestFirst));
+  resetAndDraw();
+});
+
+async function refreshSnapshot(automatic = false) {
+  const button = q('refresh-catalog');
+  const status = q('refresh-status');
+  if (button.disabled || location.protocol === 'file:') return;
+  button.disabled = true;
+  if (!automatic) status.textContent = '正在检查更新…';
+  try {
+    const result = await DragonCatalog.check(window.DSC_DATA, all);
+    if (!result) {
+      if (!automatic) status.textContent = '已是网站最新数据';
+      return;
+    }
+    const tickets = ticketList(result.dragons);
+    if (tickets.length !== ticketNames.length) throw Error('Incomplete ticket list');
+    const count = result.dragons.length - all.length;
+    all = window.DRAGONS = result.dragons;
+    window.DSC_DATA = result.data;
+    ticketDragons = tickets;
+    elementValues = Object.values(result.data.labels).sort();
+    for (const name of selectedElements) if (!elementValues.includes(name)) selectedElements.delete(name);
+    populateElements();
+    showDate();
+    resetAndDraw();
+    status.textContent = count ? '图鉴已更新，新增 ' + count + ' 条' : '属性和繁育信息已更新';
+  } catch {
+    status.textContent = '检查更新失败，已保留当前图鉴';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+showDate();
+q('refresh-catalog').hidden = location.protocol === 'file:';
+q('refresh-catalog').addEventListener('click', () => refreshSnapshot());
+let lastVisit = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) lastVisit = Date.now();
+  else if (Date.now() - lastVisit > 30 * 60 * 1000) refreshSnapshot(true);
+});
 
 let searchTimer;
 q('search').addEventListener('input', () => {
@@ -736,15 +781,11 @@ buildFavouriteGroupPicker();
 buildFavouriteGroupDialog();
 buildRarityPicker();
 buildElementPicker();
-addFullscreenWatermark();
-document.querySelectorAll('.watermark-overlay span').forEach(item => {
-  item.style.opacity = window.innerWidth <= 650 ? '.15' : '.16';
-});
 refreshFavouritesToggle();
 refreshCatalogueTabs();
 refreshLanguageUi();
 draw();
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=20261227-exact-elements1', { scope: './' }).catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=20261227-sync1', { scope: './', updateViaCache: 'none' }).catch(() => {}));
 }

@@ -4,21 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>&#x9F99;&#x65CF;&#x7269;&#x8BED;&#x56FE;&#x9274; - &#x7F51;&#x9875;&#x7248;</title>
-  <link rel="stylesheet" href="style.css?v=20261227-exact-elements1">
+  <link rel="stylesheet" href="style.css?v=20261227-sync1">
   <style>.catalog-tabs{display:flex;gap:6px;flex:0 0 auto}.catalog-tab{min-height:46px;padding:10px 12px;border:1px solid #d7dce6;border-radius:8px;background:#fff;color:#3c4c69;font:inherit;white-space:nowrap;cursor:pointer}.catalog-tab.active{border-color:#b88acb;background:#f0e7f5;color:#673e7a;font-weight:700}@media(max-width:650px){.catalog-tabs{display:grid;grid-template-columns:1fr 1fr}.catalog-tab{width:100%}}</style>
   <style>.language-switch{display:flex;gap:0;border:1px solid #d7dce6;border-radius:7px;overflow:hidden;background:#fff}.language-button{min-height:34px;padding:5px 8px;border:0;border-right:1px solid #d7dce6;background:#fff;color:#3c4c69;font:inherit;font-size:13px;cursor:pointer}.language-button:last-child{border-right:0}.language-button.active{background:#f0e7f5;color:#673e7a;font-weight:700}.machine-translation-note{margin:-12px 0 18px;color:#765327;font-size:13px}@media(max-width:650px){.language-switch{display:grid;grid-template-columns:1fr 1fr}.language-button{width:100%}}</style>
 </head>
 <body>
   <header><div>
-    <p class="eyebrow">DRAGON STORY</p>
-    <h1>&#x9F99;&#x65CF;&#x7269;&#x8BED;&#x56FE;&#x9274; <span class="credit">@&#x9F99;&#x65CF;&#x7269;&#x8BED;&#x4EA4;&#x6D41;Q&#x7FA4; 140614920 &#183; &#x6574;&#x7406;&#x65E5;&#x671F; 2026.7.25</span></h1>
+
+    <h1>龙族物语图鉴 <span class="credit">@龙族物语交流Q群 140614920</span></h1>
+    <p class="site-notice">DRAGON STORY · 仅供查阅 · 禁止商业用途</p>
     <p style="margin:8px 0 0;color:#ffffffd9;font-size:13px">&#x672C;&#x7AD9;&#x4E3A;&#x975E;&#x5B98;&#x65B9;&#x7C89;&#x4E1D;&#x6574;&#x7406;&#x3002;&#x5982;&#x6D89;&#x53CA;&#x4FB5;&#x6743;&#xFF0C;&#x8BF7;&#x8054;&#x7CFB;&#xFF1A;<a href="mailto:3121534446@qq.com" style="color:#fff;font-weight:700;text-decoration:underline">3121534446@qq.com</a></p>
     <p id="summary">&#x6B63;&#x5728;&#x52A0;&#x8F7D;&#x2026;</p>
-  </div></header>
+  </div>
+    <div class="sync-panel">
+      <span id="catalog-date"></span>
+      <button type="button" id="refresh-catalog" title="检查网站已发布的图鉴数据">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6m6 0a8 8 0 1 0-2 6"/></svg>
+        刷新图鉴
+      </button>
+      <span id="refresh-status" role="status"></span>
+    </div>
+  </header>
   <main>
-    <section class="tools">
+    <div class="catalog-nav">
       <div class="catalog-tabs" role="group" aria-label="&#x56FE;&#x9274;&#x5206;&#x7C7B;"><button id="all-catalog-toggle" class="catalog-tab active" type="button" aria-pressed="true">&#x5168;&#x90E8;&#x56FE;&#x9274;</button><button id="ticket-catalog-toggle" class="catalog-tab" type="button" aria-pressed="false">Ticket Temple &#183; 105</button></div>
+      <button id="newest-first" type="button" aria-pressed="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h11M4 11h8M4 17h4M18 5v14m-4-4 4 4 4-4"/></svg>
+        最新发布优先
+      </button>
       <div class="language-switch" role="group" aria-label="Language"><button id="lang-zh" class="language-button" type="button" aria-pressed="false">&#x4E2D;&#x6587;</button><button id="lang-en" class="language-button" type="button" aria-pressed="false">English</button></div>
+    </div>
+    <section class="tools">
       <input id="search" type="search" placeholder="&#x641C;&#x7D22;&#x9F99;&#x540D;&#x79F0;&#x3001;&#x5C5E;&#x6027;&#x6216;&#x7A00;&#x6709;&#x5EA6;&#x2026;">
       <div class="filter-picker rarity-picker"><button id="rarity-toggle" type="button" aria-expanded="false" aria-label="&#x6309;&#x7A00;&#x6709;&#x5EA6;&#x7B5B;&#x9009;&#xFF0C;&#x53EF;&#x591A;&#x9009;">&#x6240;&#x6709;&#x7A00;&#x6709;&#x5EA6; &#x25BE;</button><div id="rarity-options" class="filter-options rarity-options" role="group" aria-label="&#x7A00;&#x6709;&#x5EA6;&#x591A;&#x9009;" hidden></div></div>
       <button id="favorites-toggle" class="favorites-toggle" type="button" aria-pressed="false"></button>
@@ -37,8 +53,25 @@
     <p id="machine-translation-note" class="machine-translation-note" hidden>&#x8BF4;&#x660E;&#xFF1A;&#x90E8;&#x5206;&#x9F99;&#x540D;&#x4E3A;&#x673A;&#x5668;&#x7FFB;&#x8BD1;&#xFF0C;&#x53EF;&#x80FD;&#x4E0E;&#x6E38;&#x620F;&#x5185;&#x540D;&#x79F0;&#x4E0D;&#x540C;&#x3002;</p>
     <section id="grid" class="grid"></section>
   </main>
-  <template id="card"><article class="card"><div class="heading"><h2></h2><a class="origin" target="_blank" rel="noreferrer">Fandom &#x9875;&#x9762; &#x2197;</a></div><div class="facts"><div><span>&#x5C5E;&#x6027;</span><p class="elements"></p></div><div><span>&#x7A00;&#x6709;&#x5EA6;</span><p class="rarity"></p></div></div><div class="forms"></div></article></template>
+  <template id="card">
+    <article class="card">
+      <div class="heading">
+        <h2></h2>
+        <a class="origin" target="_blank" rel="noreferrer">Fandom 页面 ↗</a>
+      </div>
+      <div class="facts">
+        <div><span>属性</span><p class="elements"></p></div>
+        <div><span>稀有度</span><p class="rarity"></p></div>
+        <div><span>孵化时间</span><p class="incubation"></p></div>
+      </div>
+      <div class="forms"></div>
+      <div class="card-footer"><span class="release-date" hidden></span></div>
+    </article>
+  </template>
   <dialog id="favourite-group-dialog" class="favourite-group-dialog" aria-labelledby="favourite-group-dialog-title"><div class="favourite-group-dialog-heading"><h2 id="favourite-group-dialog-title">&#x6536;&#x85CF;&#x5206;&#x7EC4;</h2><button id="favourite-group-dialog-close" type="button" aria-label="&#x5173;&#x95ED;">&times;</button></div><p id="favourite-group-dialog-dragon" class="favourite-group-dialog-dragon"></p><div id="favourite-group-dialog-options" class="favourite-group-dialog-options"></div><div class="favourite-group-create favourite-group-dialog-create"><input id="favourite-group-dialog-name" type="text" maxlength="30" autocomplete="off" placeholder="&#x8F93;&#x5165;&#x65B0;&#x5206;&#x7EC4;&#x540D;"><button id="favourite-group-dialog-add" type="button">&#x65B0;&#x5EFA;&#x5E76;&#x52A0;&#x5165;</button></div><p id="favourite-group-dialog-status" class="favourite-group-status" aria-live="polite"></p></dialog>
-<script src="data.js?v=20260727-skeleton4"></script><script src="ticket-dragons.js?v=20260727-lang1"></script><script src="app.js?v=20261227-exact-elements1"></script>
+  <script src="snapshot.js"></script>
+  <script src="ticket-dragons.js?v=20260727-lang1"></script>
+  <script src="catalog.js?v=20261227-sync1"></script>
+  <script src="app.js?v=20261227-sync1"></script>
 </body>
 </html>
