@@ -1,18 +1,40 @@
-importScripts('./catalog.js?v=20261227-plan1');
-const CACHE_NAME = 'dragon-story-shell-v17';
-const CORE_FILES = [
-  './', './index.html', './style.css?v=20261227-plan1', './snapshot.js',
-  './breeding.js?v=20261227-plan1', './breeding-worker.js?v=20261227-plan1',
-  './ticket-dragons.js?v=20260727-lang1', './catalog.js?v=20261227-plan1', './app.js?v=20261227-plan1',
-];
+const version = '?v=20261227-fast1';
+importScripts('./catalog.js' + version);
+const CACHE_NAME = 'dragon-story-shell-v18';
 const root = new URL('./', self.location);
-const snapshot = new URL('snapshot.js', root).href;
-const shell = new Set(CORE_FILES.map(path => new URL(path, root).href));
+const snapshot = new URL('snapshot.js', root);
+const shell = new Set([
+  'style.css', 'catalog.js', 'app.js', 'planner.js', 'breeding.js', 'breeding-worker.js',
+].map(file => new URL(file + version, root).href));
+shell.add(new URL('ticket-dragons.js?v=20260727-lang1', root).href);
+
+async function saveSnapshot(cache, response) {
+  if (!response.ok) throw Error('Unavailable');
+  const incoming = DragonCatalog.parse(await response.clone().text());
+  const current = await cache.match(snapshot);
+  const previous = current && DragonCatalog.parse(await current.text());
+  if (previous && incoming.updated < previous.updated) throw Error('Stale snapshot');
+  DragonCatalog.validate(incoming, previous?.rows);
+  if (previous?.revision !== incoming.revision) await cache.put(snapshot, response.clone());
+  return response;
+}
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(CORE_FILES.map(path => new Request(new URL(path, root), { cache: 'reload' })));
+    // Reuse the initial page's HTTP responses. Only new versioned files need a download.
+    let index = await fetch(root, {cache:'force-cache'});
+    const matches = async res => res.ok && (await res.clone().text()).includes('app.js' + version);
+    if (!await matches(index)) {
+      index = await fetch(root, {cache:'reload'});
+      if (!await matches(index)) throw Error('Inconsistent release');
+    }
+    const previous = await caches.match(snapshot);
+    await Promise.all([
+      cache.put(root,index),
+      cache.addAll([...shell].map(url => new Request(url, {cache:'force-cache'}))),
+      saveSnapshot(cache,previous || await fetch(snapshot, {cache:'force-cache'})),
+    ]);
     await self.skipWaiting();
   })());
 });
@@ -26,45 +48,38 @@ self.addEventListener('activate', event => {
   })());
 });
 
-async function fresh(request, key, manual) {
+async function cached(key, request) {
   const cache = await caches.open(CACHE_NAME);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), manual ? 14500 : 8000);
-  try {
-    const response = await fetch(request, { cache: manual ? 'no-store' : 'no-cache', signal: controller.signal });
-    if (!response.ok) throw Error('Unavailable');
-    if (key === snapshot) {
-      const current = await cache.match(key);
-      const previous = current && DragonCatalog.parse(await current.clone().text());
-      const incoming = DragonCatalog.parse(await response.clone().text());
-      if (previous && incoming.updated < previous.updated) throw Error('Stale snapshot');
-      DragonCatalog.validate(incoming, previous?.rows);
-      if (previous?.revision === incoming.revision) return response;
-    }
-    await cache.put(key, response.clone()).catch(() => {});
-    return response;
-  } catch (error) {
-    // An explicit check must never report an offline copy as a successful update.
-    if (!manual) {
-      const cached = await cache.match(key);
-      if (cached) return cached;
-    }
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const response = await fetch(request);
+  if (key === snapshot) return saveSnapshot(cache, response);
+  if (response.ok) await cache.put(key,response.clone());
+  return response;
+}
+
+let saving = Promise.resolve();
+async function check(request) {
+  const response = await fetch(request);
+  // A manual refresh can finish while a quiet check is still in flight.
+  const cache = await caches.open(CACHE_NAME);
+  const result = saving.then(() => saveSnapshot(cache, response));
+  saving = result.then(() => {}, () => {});
+  return result;
 }
 
 self.addEventListener('fetch', event => {
-  const { request } = event;
+  const {request} = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return;
-  if (url.pathname === new URL(snapshot).pathname) {
-    event.respondWith(fresh(request, snapshot, url.searchParams.has('check')));
-  } else if (request.mode === 'navigate' && [root.pathname, root.pathname + 'index.html'].includes(url.pathname)) {
-    event.respondWith(fresh(request, root.href, false));
+  if (url.origin !== root.origin) return;
+  if (url.pathname === snapshot.pathname) {
+    // Only explicit checks wait for the network. A failed manual check must not report success.
+    const checking = url.searchParams.has('check') || request.destination === '' && request.cache === 'no-cache';
+    event.respondWith(checking ? check(request) : cached(snapshot, request));
+  } else if (request.mode === 'navigate' && [root.pathname,root.pathname+'index.html'].includes(url.pathname)) {
+    event.respondWith(cached(root,request));
   } else if (shell.has(url.href)) {
-    event.respondWith(caches.open(CACHE_NAME).then(async cache => (await cache.match(request)) || fetch(request)));
+    event.respondWith(cached(url.href,request));
   }
 });

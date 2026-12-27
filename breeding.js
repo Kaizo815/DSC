@@ -13,11 +13,8 @@
   const parents = data.rows.filter(row => !row.noParent && colors(row).length);
   const parentIds = new Set(parents.map(x => x.id));
 
-  function status(row) {
-    if (!row?.rank || row.unavailable || (row.end && row.end <= data.updated)) return 'off';
-    // flags=12 also occurs on historical recipes. Keep those visible separately.
-    return row.flags === 8 ? 'normal' : 'uncertain';
-  }
+  const catalog = typeof DragonCatalog === 'undefined' ? require('./catalog.js') : DragonCatalog;
+  const status = row => catalog.breedingStatus(row, data.updated);
 
   const children = data.rows.filter(row => status(row) !== 'off');
   const named = new Set(children.flatMap(row => (row.rules || []).filter(Number.isInteger)));
@@ -344,5 +341,5 @@
     return best;
   }
 
-  return { status, parents, children, pairResult, recommend, reference };
+  return { status, parents, parentIds, children, pairResult, recommend, reference };
 });

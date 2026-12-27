@@ -1,15 +1,26 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ConfigProvider, Button, Checkbox, Empty, Input, message, Popover, Segmented, Switch, Tag } from 'antd';
+import ConfigProvider from 'antd/es/config-provider';
+import Button from 'antd/es/button';
+import Empty from 'antd/es/empty';
+import Input from 'antd/es/input';
+import message from 'antd/es/message';
+import Segmented from 'antd/es/segmented';
+import Switch from 'antd/es/switch';
+import Tag from 'antd/es/tag';
 import zhCN from 'antd/es/locale/zh_CN';
-import { AppstoreOutlined, BookOutlined, ClusterOutlined, DownOutlined, ReloadOutlined, StarOutlined, StarFilled,
-  FolderOpenOutlined, SearchOutlined, FilterOutlined, ClockCircleOutlined, ArrowUpOutlined, ArrowRightOutlined,
-  ExportOutlined, PlusOutlined, CheckOutlined, HistoryOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, BookOutlined, ClusterOutlined, ReloadOutlined, StarOutlined, StarFilled,
+  FolderOpenOutlined, SearchOutlined, ClockCircleOutlined, ArrowUpOutlined, ArrowRightOutlined,
+  ExportOutlined, PlusOutlined, HistoryOutlined } from '@ant-design/icons';
 import { useLibrary, FavActions, GroupsDialog } from './library.jsx';
-import { Elements, Picture, catalogModel, title, other, TraitLine, DragonDetail, day, duration, stages, stageName, elementName } from './dragon-ui.jsx';
-import Planner from './planner.jsx';
+import { Elements, Picture, catalogModel, title, TraitLine, DragonDetail, day, duration, stages, stageName, elementName, nameQuery, nameRank } from './dragon-ui.jsx';
+import { FilterPicker } from './filter-picker.jsx';
 
 const local = location.protocol==='file:';
+const cachedStart = !local && !!navigator.serviceWorker?.controller;
+const columns = innerWidth >= 1650 ? 4 : innerWidth > 1060 ? 3 : innerWidth > 720 ? 2 : 1;
+const firstScreen = columns * Math.max(1,Math.ceil((innerHeight - 260) / 280));
+
 const theme = {
   token: { colorPrimary:'#5943c3', colorText:'#1d243a', colorTextSecondary:'#536079', colorTextPlaceholder:'#69758c',
     colorBorder:'#d9deea', colorBgLayout:'#f5f6fb',colorPrimaryBg:'#f0edff', borderRadius:8,
@@ -47,69 +58,20 @@ function Header({page,book,navigate,model,refresh,busy}) {
         </button>)}
       </nav>
       <div className="right-nav">
-        <Segmented value={book.lang} aria-label="名称语言" options={[{value:'zh',label:<span id="lang-zh">中文</span>},{value:'en',label:<span id="lang-en">EN</span>}]}
+        <Segmented value={book.lang} aria-label="名称语言" options={[{value:'en',label:<span id="lang-en">EN</span>},{value:'zh',label:<span id="lang-zh">中文</span>}]}
           onChange={book.setLang} size="small"/>
-        {!local && <Button id="refresh-catalog" aria-label="刷新图鉴" icon={<ReloadOutlined/>} onClick={refresh} loading={busy} title="检查网站已发布的数据"><span>刷新图鉴</span></Button>}
+        {!local && <Button id="refresh-catalog" aria-label="刷新图鉴" icon={<ReloadOutlined/>} onClick={refresh} loading={busy}><span>刷新图鉴</span></Button>}
       </div>
     </div>
   </header>;
 }
 
-function FilterPicker({kind,selected,change,options,exact,setExact,model,lang}) {
-  const isElement=kind==='element';
-  const empty=isElement?'所有属性':'所有稀有度';
-  const [open,setOpen]=useState(false);
-  useEffect(()=>{
-    if (!open) return;
-    const escape=e=>{
-      if (e.key==='Escape') {
-        setOpen(false);
-        document.getElementById(kind+'-toggle')?.focus();
-      }
-    };
-    document.addEventListener('keydown',escape);
-    return ()=>document.removeEventListener('keydown',escape);
-  },[open,kind]);
-  const label=key=>isElement?elementName(key,lang,model.data):lang==='zh'?model.ranks.get(key):key;
-  const toggle=key=>change(selected.includes(key)?selected.filter(v=>v!==key):[...selected,key]);
-  const active=selected.length>0;
-  const shown=active?(selected.length===1?label(selected[0]):selected.length+' 种'+(isElement?'属性':'稀有度')):empty;
-  return <Popover trigger="click" placement="bottomRight" open={open} onOpenChange={setOpen} arrow={false}
-    autoAdjustOverflow={true} destroyOnHidden content={<div className={'picker '+kind+'-picker'} id={kind+'-options'}>
-      <div className="picker-top">
-        {isElement ? <Checkbox id="element-exact" checked={exact} onChange={e=>setExact(e.target.checked)}>完全匹配</Checkbox> : <strong>稀有度</strong>}
-        <Button type="link" size="small" onClick={()=>change([])} disabled={!active}>清空</Button>
-      </div>
-      {isElement && <div className="match-hint">{exact?'仅显示属性组合完全相同的龙，顺序不限。':'必须包含全部已选属性，也可有其他属性。'}</div>}
-      <div className="choices" role="group" aria-label={empty}>
-        {options.map(key=>{
-          const selectedKey=selected.includes(key);
-          const src=isElement && model.data.icons[model.data.labels[key]];
-          return <button key={key} type="button" data-value={isElement?model.data.labels[key]:key}
-            className={kind+'-choice'+(selectedKey?' chosen':'')} aria-pressed={selectedKey} onClick={()=>toggle(key)}>
-            {src && <img alt="" src={src}/>}<span>{label(key)}</span>{selectedKey && <CheckOutlined/>}
-          </button>;
-        })}
-      </div>
-      <div className="picker-bottom"><span>{active?'已选 '+selected.length+' 种':'可多选'}</span>
-        <Button size="small" type="primary" onClick={()=>setOpen(false)}>完成</Button></div>
-    </div>}>
-    <Button id={kind+'-toggle'} className={'filter-button'+(active?' active':'')} aria-expanded={open}>
-      {isElement && active && model.data.icons[model.data.labels[selected[0]]] ?
-        <img alt="" src={model.data.icons[model.data.labels[selected[0]]]}/> : isElement && <FilterOutlined/>}
-      <span>{active&&isElement&&exact?'仅 ':''}{shown}</span><DownOutlined/>
-    </Button>
-  </Popover>;
-}
-
-function CatalogCard({d,model,book,open,ticket,latest,navigate}) {
-  const lang=book.lang, name=title(d,lang), status=model.engine.status(d.definition);
+function CatalogCard({d,model,book,open,ticket,latest,navigate,priority}) {
+  const lang=book.lang, name=title(d,lang), status=model.status(d.definition);
   const off=status==='off', parent=!d.definition.noParent;
   return <article className="card" data-id={d.gameId}>
     <div className="card-head">
-      <div><h2><button type="button" onClick={()=>open(d)}>{ticket?d.ticket+'. ':''}{name}</button></h2>
-        <div className="secondary-name">{other(d,lang)!==name?other(d,lang):'#'+d.gameId}</div>
-      </div>
+      <h2><button type="button" onClick={()=>open(d)}>{ticket?d.ticket+'. ':''}{name}</button></h2>
       <FavActions book={book} dragon={d}/>
     </div>
     <div className="card-traits">
@@ -117,13 +79,13 @@ function CatalogCard({d,model,book,open,ticket,latest,navigate}) {
     </div>
     <div className="forms">{stages.map((s,i)=><button className="form" type="button" key={s} onClick={()=>open(d,i)}
         aria-label={'放大查看 '+name+' '+stageName(i,lang)}>
-        <span><Picture d={d} stage={i}/></span><small>{stageName(i,lang)}</small>
+        <span><Picture d={d} lang={lang} stage={i} priority={priority}/></span><small>{stageName(i,lang)}</small>
       </button>)}</div>
     <div className="card-foot">
       <span className="incubation" title="孵化时间"><ClockCircleOutlined/>{duration(d.seconds)}</span>
       {d.source && <a className="origin" href={d.source} target="_blank" rel="noreferrer" aria-label={'在 Fandom 查看 '+name}>Fandom <ExportOutlined/></a>}
       {off && !parent ? <span className="off-tag">不可繁育</span> : <button type="button" className="quick-breed"
-        onClick={()=>navigate(off?'pair':'breed',d.gameId)}>{off?'用作亲本':status==='uncertain'?'查看配方':'繁育推荐'} <ArrowRightOutlined/></button>}
+        onClick={()=>navigate(off?'pair':'breed',d.gameId)}>{off?'用作亲本':'繁育推荐'} <ArrowRightOutlined/></button>}
     </div>
     {latest && d.release>0 && <span className="release-date">{day(d.release)} 发布</span>}
   </article>;
@@ -134,7 +96,7 @@ function Catalog({model,book,filters,update,limit,setLimit,ticket,open,navigate}
   const isFav=book.scope==='fav';
   const dirty=!!(search || elements.length || rarities.length || book.scope!=='all');
   const list=useMemo(()=>{
-    const keyword=search.trim().toLowerCase();
+    const keyword=nameQuery(search);
     const rows=exact ? (ticket?model.exactTickets:model.exactAll)(elements)
       : ticket ? model.tickets : model.all;
     const matches=rows.filter(d=>
@@ -143,14 +105,21 @@ function Catalog({model,book,filters,update,limit,setLimit,ticket,open,navigate}
       (exact || elements.every(t=>d.definition.types.includes(t))) &&
       (!keyword || d.search.includes(keyword)));
     if (!ticket && latest) matches.sort((a,b)=>b.release-a.release || b.gameId-a.gameId);
+    else if (!ticket && keyword) matches.sort((a,b)=>nameRank(a,keyword)-nameRank(b,keyword));
     return matches;
   },[ticket,model,search,elements,rarities,exact,latest,book.allowed]);
   const clear=()=>{update({...defaultFilters,latest,exact});book.setScope('all');};
-  const shown=list.slice(0,limit);
+  const [ready,setReady]=useState(false);
+  useEffect(()=>{
+    // Give visible images a head start, then let the browser load nearby rows lazily.
+    const timer=setTimeout(()=>startTransition(()=>setReady(true)),120);
+    return ()=>clearTimeout(timer);
+  },[]);
+  const shown=list.slice(0,ready ? limit : Math.min(limit,firstScreen));
   return <section className="catalog">
     <div className="tools">
       <Input id="search" value={search} allowClear prefix={<SearchOutlined/>}
-        aria-label="搜索图鉴" placeholder="搜索中英文龙名、编号、属性或稀有度" onChange={e=>update({search:e.target.value})}/>
+        aria-label="搜索图鉴" placeholder="搜索中英文龙名" onChange={e=>update({search:e.target.value})}/>
       <div className="filters">
         <FilterPicker kind="element" model={model} lang={book.lang} options={model.types} selected={elements}
           change={v=>update({elements:v})} exact={exact} setExact={v=>update({exact:v})}/>
@@ -173,9 +142,8 @@ function Catalog({model,book,filters,update,limit,setLimit,ticket,open,navigate}
       </div>
       {!ticket && <label className="newest"><Switch id="newest-first" size="small" checked={latest} onChange={v=>update({latest:v})}/> 最新发布优先</label>}
     </div>
-    {book.lang==='zh' && <p id="machine-translation-note">部分龙名使用参考译名，可对照英文名或编号查找。</p>}
     {shown.length ? <div id="grid" className="grid">
-      {shown.map(d=><CatalogCard key={d.gameId} {...{d,model,book,open,ticket,latest:latest&&!ticket,navigate}}/>)}
+      {shown.map((d,i)=><CatalogCard key={d.gameId} priority={i<firstScreen} {...{d,model,book,open,ticket,latest:latest&&!ticket,navigate}}/>)}
     </div> : <div className="blank"><Empty description={book.scope==='fav' && !book.fav.size?'点击龙卡上的星标，即可在这里查看收藏。':'没有符合条件的龙'}>
       <Button onClick={clear}>查看全部</Button></Empty></div>}
     {list.length>limit && <Button className="load-more" onClick={()=>setLimit(n=>n+60)} icon={<PlusOutlined/>}>
@@ -193,6 +161,36 @@ function BackTop() {
   },[]);
   return top && <Button className="back-top" aria-label="返回顶部" title="返回顶部" shape="circle" size="large"
     icon={<ArrowUpOutlined/>} onClick={()=>window.scrollTo({top:0,behavior:theme.token.motion?'smooth':'instant'})}/>;
+}
+
+const scripts = new Map();
+function loadScript(file) {
+  if (!scripts.has(file)) {
+    const script=document.createElement('script');
+    script.src='./'+file+'?v=20261227-fast1';
+    scripts.set(file,new Promise((resolve,reject)=>{
+      script.onload=resolve;
+      script.onerror=()=>{scripts.delete(file);script.remove();reject();};
+      document.head.appendChild(script);
+    }));
+  }
+  return scripts.get(file);
+}
+
+function Planner(props) {
+  const [ready,setReady]=useState(!!(window.DSCPlanner && window.createBreeder));
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{
+    if (ready || failed) return;
+    let active=true;
+    Promise.all([loadScript('breeding.js'),loadScript('planner.js')]).then(()=>{
+      if (active) setReady(true);
+    },()=>{if (active) setFailed(true);});
+    return ()=>{active=false;};
+  },[ready,failed]);
+  if (failed) return <div className="blank" role="alert">繁育推荐加载失败<Button onClick={()=>setFailed(false)}>重试</Button></div>;
+  if (!ready) return <div className="blank" role="status">正在加载繁育推荐…</div>;
+  return <window.DSCPlanner {...props}/>;
 }
 
 function App() {
@@ -216,11 +214,13 @@ function App() {
   };
   const open=(d,stage=3)=>show({d,stage});
   const refresh=async (quiet=false)=>{
-    if (loading.current || local) return;
-    loading.current=true;
-    setBusy(true);
+    if (local || (loading.current && (quiet || loading.current==='manual'))) return;
+    const mode=quiet?'background':'manual';
+    loading.current=mode;
+    if (!quiet) setBusy(true);
     try {
-      const result=await DragonCatalog.check(model.data,model.all);
+      const result=await DragonCatalog.check(model.data,model.all,quiet);
+      if (loading.current!==mode) return;
       if (!result) {
         if (!quiet) {notify.success('已是网站最新数据');setNote('已是网站最新数据');}
         return;
@@ -232,10 +232,17 @@ function App() {
       show(null);
       const news=n?'新增 '+n+' 条龙，图鉴已更新':'图鉴资料已更新';
       setNote(news);
-      notify.success(news);
-    } catch {setNote('检查更新失败，已保留当前图鉴');notify.warning('检查更新失败，已保留当前图鉴');}
-    finally {loading.current=false;setBusy(false);}
+      if (!quiet) notify.success(news);
+    } catch {
+      if (!quiet) {setNote('刷新失败，已保留当前图鉴');notify.warning('刷新失败，已保留当前图鉴');}
+    } finally {
+      if (loading.current===mode) loading.current=false;
+      if (!quiet) setBusy(false);
+    }
   };
+  useEffect(()=>{
+    if (cachedStart && navigator.onLine) refresh(true);
+  },[]);
   useEffect(()=>{
     window.DSC_DATA=model.data;
     window.DRAGONS=model.all;
@@ -273,7 +280,7 @@ function App() {
     <footer className="wrap site-footer">
       <span>龙族物语交流 Q 群 140614920</span>
       <span>非官方粉丝图鉴 · 仅供查阅 · 禁止商业用途</span>
-      <a href="mailto:3121534446@qq.com">侵权联系 3121534446@qq.com</a>
+      <a href="https://github.com/Kaizo815/DSC/issues" target="_blank" rel="noreferrer">问题反馈</a>
     </footer>
     {detail && <DragonDetail {...{detail,book,model}} close={()=>show(null)} goTarget={id=>navigate('breed',id)} goPair={id=>navigate('pair',id)}/>}
     {book.dialog && <GroupsDialog book={book}/>}
@@ -282,11 +289,12 @@ function App() {
 }
 
 const root=createRoot(document.getElementById('root'));
-if (!window.DSC_DATA || !window.createBreeder || typeof DragonCatalog==='undefined') {
+if (!window.DSC_DATA || typeof DragonCatalog==='undefined') {
   root.render(<div className="boot">图鉴文件未能加载。<button onClick={()=>location.reload()}>重新加载</button></div>);
 } else {
   root.render(<ConfigProvider locale={zhCN} theme={theme}><App/></ConfigProvider>);
 }
 if (!local && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=20261227-plan1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',
+    {scope:'./',updateViaCache:'none'}).catch(()=>{}),{once:true});
 }

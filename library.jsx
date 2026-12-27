@@ -1,5 +1,9 @@
 import { useMemo, useState, useEffect } from 'react';
-import { Button, Input, Modal, Checkbox, Popconfirm } from 'antd';
+import Button from 'antd/es/button';
+import Input from 'antd/es/input';
+import Modal from 'antd/es/modal';
+import Checkbox from 'antd/es/checkbox';
+import Popconfirm from 'antd/es/popconfirm';
 import { StarFilled, StarOutlined, FolderAddOutlined, DeleteOutlined, EditOutlined, PlusOutlined, CheckOutlined } from '@ant-design/icons';
 
 const favKey = 'dragon-story-offline-favourites-v1';
@@ -86,13 +90,14 @@ export function useLibrary(notify) {
 
 export function FavActions({book, dragon}) {
   const key = String(dragon.gameId);
+  const name = book.lang==='zh' ? dragon.nameZh : dragon.name;
   const starred = book.fav.has(key), count = book.counts.get(key) || 0;
   return <div className="fav-actions">
     <button className={'favorite' + (starred ? ' on' : '')} type="button" aria-pressed={starred}
-      aria-label={(starred ? '取消收藏 ' : '收藏 ') + dragon.name} title={starred ? '取消收藏' : '收藏'}
+      aria-label={(starred ? '取消收藏 ' : '收藏 ') + name} title={starred ? '取消收藏' : '收藏'}
       onClick={() => book.toggle(key)}>{starred ? <StarFilled/> : <StarOutlined/>}</button>
     <button className={'favorite-group-button' + (count ? ' grouped' : '')} type="button"
-      aria-label={'管理 ' + dragon.name + ' 的分组'} title={count ? '已加入 ' + count + ' 个分组' : '加入分组'}
+      aria-label={'管理 ' + name + ' 的分组'} title={count ? '已加入 ' + count + ' 个分组' : '加入分组'}
       onClick={() => book.setDialog(dragon)}><FolderAddOutlined/>{count || null}</button>
   </div>;
 }
@@ -112,10 +117,10 @@ export function GroupsDialog({book}) {
   };
   return <Modal title={key ? '加入收藏分组' : '管理收藏分组'} open={!!dialog} footer={null} onCancel={close}
     width={440} className="groups-dialog" centered>
-    <p className="muted">{key ? dialog.nameZh + ' · ' + dialog.name : '选择分组查看收藏。删除分组后，龙仍在收藏中。'}</p>
+    {key && <p className="muted">{book.lang==='zh' ? dialog.nameZh : dialog.name}</p>}
     <div id="favourite-group-list">
       {!key && <Button type="text" block onClick={() => {setScope('fav');close();}}>全部收藏 ({book.fav.size})</Button>}
-      {!groups.length && <p className="muted">还没有分组，可以在下方新建。</p>}
+      {!groups.length && <p className="muted">暂无分组</p>}
       {groups.map(g => <div key={g.id} className="group-row">
         {key ? <Checkbox checked={g.members.includes(key)} onChange={e => book.setMember(g.id, key, e.target.checked)}>
           {g.name} ({g.members.length})</Checkbox> :

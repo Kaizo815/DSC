@@ -70,6 +70,12 @@ const DragonCatalog = (() => {
     });
   }
 
+  function breedingStatus(row, updated) {
+    if (!row?.rank || row.unavailable || (row.end && row.end <= updated)) return 'off';
+    // flags=12 also occurs on historical recipes. Keep those visible separately.
+    return row.flags === 8 ? 'normal' : 'uncertain';
+  }
+
   function duration(seconds) {
     if (!seconds) return '未提供';
     const hours = Math.floor(seconds / 3600);
@@ -95,12 +101,12 @@ const DragonCatalog = (() => {
     return new Date((seconds + 28800) * 1000).toISOString().slice(0, 10).replaceAll('-', '.');
   }
 
-  async function check(current, previous) {
+  async function check(current, previous, background = false) {
     const controller = new AbortController();
     const deadline = setTimeout(() => controller.abort(), 15000);
     try {
-      const response = await fetch('./snapshot.js?check=' + Date.now(), {
-        cache: 'no-store', credentials: 'omit', signal: controller.signal,
+      const response = await fetch(background ? './snapshot.js' : './snapshot.js?check=' + Date.now(), {
+        cache: background ? 'no-cache' : 'no-store', credentials: 'omit', signal: controller.signal,
       });
       if (!response.ok) throw Error('Fetch failed');
       const data = parse(await response.text());
@@ -113,5 +119,7 @@ const DragonCatalog = (() => {
     }
   }
 
-  return { parse, validate, unpack, check, duration, day, art, stages, exactIndex };
+  return { parse, validate, unpack, check, breedingStatus, duration, day, art, stages, exactIndex };
 })();
+
+if (typeof module !== 'undefined') module.exports = DragonCatalog;
