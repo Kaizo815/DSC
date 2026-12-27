@@ -1,6 +1,6 @@
-const version = '?v=20261227-more';
+const version = '?v=20261227-saved';
 importScripts('./catalog.js' + version);
-const CACHE_NAME = 'dragon-story-shell-v21';
+const CACHE_NAME = 'dragon-story-shell-v22';
 const root = new URL('./', self.location);
 const snapshot = new URL('snapshot.js', root);
 const shell = new Set([

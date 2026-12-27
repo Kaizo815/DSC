@@ -34,6 +34,7 @@ function readRoute() {
   const [name,first,second] = location.hash.slice(1).split('/');
   if (name==='breed') return {name,target:Number(first)||null};
   if (name==='pair') return {name,a:Number(first)||null,b:Number(second)||null};
+  if (name==='saved') return {name};
   return {name:name==='ticket'?'ticket':'catalog'};
 }
 
@@ -167,7 +168,7 @@ const scripts = new Map();
 function loadScript(file) {
   if (!scripts.has(file)) {
     const script=document.createElement('script');
-    script.src='./'+file+'?v=20261227-more';
+    script.src='./'+file+'?v=20261227-saved';
     scripts.set(file,new Promise((resolve,reject)=>{
       script.onload=resolve;
       script.onerror=()=>{scripts.delete(file);script.remove();reject();};
@@ -204,7 +205,7 @@ function App() {
   const [busy,setBusy]=useState(false);
   const [note,setNote]=useState('');
   const loading=useRef(false);
-  const showPlan=['breed','pair'].includes(route.name);
+  const showPlan=['breed','pair','saved'].includes(route.name);
   const page=showPlan?'breed':route.name;
   const update=patch=>{setFilters(prev=>({...prev,...patch}));setLimit(60);};
   const navigate=(type,a,b)=>{

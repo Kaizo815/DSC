@@ -9,6 +9,8 @@ import { StarFilled, StarOutlined, FolderAddOutlined, DeleteOutlined, EditOutlin
 const favKey = 'dragon-story-offline-favourites-v1';
 const groupKey = 'dragon-story-favourite-groups-v1';
 const langKey = 'dragon-story-language-v2';
+const pairsKey = 'dragon-story-favourite-pairs-v1';
+export const pairKey = (a,b) => a<=b ? a+'-'+b : b+'-'+a;
 const clean = value => String(value || '').trim().replace(/\s+/g, ' ').slice(0, 30);
 
 function readList(key) {
@@ -17,6 +19,17 @@ function readList(key) {
     return Array.isArray(data) ? data : [];
   } catch { return []; }
 }
+function loadPairs() {
+  const pairs=new Map();
+  const valid=id=>Number.isSafeInteger(id) && id>0;
+  for (const item of readList(pairsKey)) {
+    if (!valid(item?.a) || !valid(item.b)) continue;
+    const {a,b,target,level}=item;
+    pairs.set(pairKey(a,b),{a,b,target:valid(target)?target:null,level:level===14?14:15});
+  }
+  return pairs;
+}
+
 function load() {
   const fav = new Set(readList(favKey).map(String));
   const groups = readList(groupKey).filter(g => typeof g?.id === 'string' && typeof g.name === 'string' && clean(g.name))
@@ -24,17 +37,18 @@ function load() {
       members: [...new Set((Array.isArray(g.members) ? g.members : []).map(String).filter(k => fav.has(k)))] }));
   let lang = 'en';
   try { if (localStorage.getItem(langKey) === 'zh') lang = 'zh'; } catch {}
-  return { fav, groups, lang };
+  return { fav, groups, lang, pairs:loadPairs() };
 }
 
 export function useLibrary(notify) {
   const [book, setBook] = useState(load);
   const [scope, setScope] = useState('all');
   const [dialog, setDialog] = useState(null);
-  const { fav, groups, lang } = book;
+  const { fav, groups, lang, pairs } = book;
   useEffect(() => {
     const sync = e => {
-      if ([favKey, groupKey, langKey].includes(e.key)) setBook(load());
+      if (e.key===pairsKey) setBook(prev=>({...prev,pairs:loadPairs()}));
+      else if (e.key===null || [favKey, groupKey, langKey].includes(e.key)) setBook(load());
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
@@ -46,7 +60,14 @@ export function useLibrary(notify) {
       if (patch.fav) localStorage.setItem(favKey, JSON.stringify([...updated.fav]));
       if (patch.groups) localStorage.setItem(groupKey, JSON.stringify(updated.groups));
       if (patch.lang) localStorage.setItem(langKey, updated.lang);
+      if (patch.pairs) localStorage.setItem(pairsKey, JSON.stringify([...updated.pairs.values()]));
     } catch { notify.warning('浏览器无法保存，当前改动只在本页有效。'); }
+  };
+  const togglePair = (a,b,target,level) => {
+    const next=new Map(pairs);
+    const key=pairKey(a,b);
+    if (!next.delete(key)) next.set(key,{a,b,target:target||null,level});
+    save({pairs:next});
   };
   const toggle = key => {
     const next = new Set(fav);
@@ -84,7 +105,7 @@ export function useLibrary(notify) {
     for (const g of groups) for (const k of g.members) map.set(k, (map.get(k) || 0) + 1);
     return map;
   }, [groups]);
-  return { lang, setLang:lang => save({lang}), fav, groups, active, allowed, counts,
+  return { lang, setLang:lang => save({lang}), fav, groups, active, allowed, counts, pairs, togglePair,
     scope, setScope, dialog, setDialog, setMember, upsert, remove, toggle };
 }
 
