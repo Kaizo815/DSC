@@ -1,4 +1,4 @@
-importScripts('./catalog.js?v=20261227-fast1', './breeding.js?v=20261227-fast1');
+importScripts('./catalog.js?v=20261227-pick2', './breeding.js?v=20261227-pick2');
 
 let calculator;
 self.onmessage = ({ data }) => {

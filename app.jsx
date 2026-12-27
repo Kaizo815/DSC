@@ -32,7 +32,7 @@ const theme = {
 const defaultFilters={search:'',elements:[],exact:true,rarities:[],latest:false};
 function readRoute() {
   const [name,first,second] = location.hash.slice(1).split('/');
-  if (name==='breed') return {name,target:first===undefined?1057:Number(first)||null};
+  if (name==='breed') return {name,target:Number(first)||null};
   if (name==='pair') return {name,a:Number(first)||null,b:Number(second)||null};
   return {name:name==='ticket'?'ticket':'catalog'};
 }
@@ -53,7 +53,7 @@ function Header({page,book,navigate,model,refresh,busy}) {
       <nav className="nav" aria-label="图鉴栏目">
         {tabs.map(([key,icon,label])=><button type="button" key={key} className={'nav-tab'+(page===key?' selected':'')}
           id={key==='catalog'?'all-catalog-toggle':key==='ticket'?'ticket-catalog-toggle':'breeding-toggle'}
-          onClick={()=>page===key?window.scrollTo(0,0):navigate(key,key==='breed'?1057:null)} aria-current={page===key?'page':undefined} aria-pressed={page===key}>
+          onClick={()=>page===key?window.scrollTo(0,0):navigate(key)} aria-current={page===key?'page':undefined} aria-pressed={page===key}>
           {icon}{label}{key==='ticket' && <small>{model.tickets.length}</small>}
         </button>)}
       </nav>
@@ -167,7 +167,7 @@ const scripts = new Map();
 function loadScript(file) {
   if (!scripts.has(file)) {
     const script=document.createElement('script');
-    script.src='./'+file+'?v=20261227-fast1';
+    script.src='./'+file+'?v=20261227-pick2';
     scripts.set(file,new Promise((resolve,reject)=>{
       script.onload=resolve;
       script.onerror=()=>{scripts.delete(file);script.remove();reject();};
@@ -208,7 +208,7 @@ function App() {
   const page=showPlan?'breed':route.name;
   const update=patch=>{setFilters(prev=>({...prev,...patch}));setLimit(60);};
   const navigate=(type,a,b)=>{
-    const dest=type==='pair'?'pair/'+(a||0)+'/'+(b||0):type==='breed'?'breed/'+(a||0):type;
+    const dest=type==='pair'?'pair/'+(a||0)+'/'+(b||0):type==='breed' && a?'breed/'+a:type;
     if (location.hash!=='#'+dest) location.hash=dest;
     if (type!==route.name) window.scrollTo({top:0,behavior:'instant'});
   };
@@ -278,7 +278,6 @@ function App() {
         : <Catalog {...{model,book,filters,update,limit,setLimit,open,navigate}} ticket={page==='ticket'}/>}
     </main>
     <footer className="wrap site-footer">
-      <span>龙族物语交流 Q 群 140614920</span>
       <span>非官方粉丝图鉴 · 仅供查阅 · 禁止商业用途</span>
       <a href="https://github.com/Kaizo815/DSC/issues" target="_blank" rel="noreferrer">问题反馈</a>
     </footer>

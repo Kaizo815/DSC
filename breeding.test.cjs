@@ -5,10 +5,9 @@ const createBreeder = require('./breeding.js');
 const data = JSON.parse(fs.readFileSync(__dirname + '/snapshot.js', 'utf8').trim().slice('window.DSC_DATA = '.length, -1));
 const rows = new Map(data.rows.map(row => [row.id, row]));
 const engine = createBreeder(data);
-const results = (a, b, level) => {
-  const x = engine.pairResult(a, b, level);
-  return [...x.normal, ...x.uncertain];
-};
+const results = (a, b, level) => engine.pairResult(a, b, level).normal;
+const recipes = (a, b) => engine.reference(a, b).map(row => row.id);
+const regular = row => row.flags === 8 && !row.end;
 const sorted = list => list.slice().sort((a, b) => a - b);
 
 test('current data and explicit exclusions', () => {
@@ -56,12 +55,12 @@ test('level gates, fixed parents, arctic rules, symmetric results', () => {
   assert.ok(!results(1001, 1036, 14).includes(105020));
   assert.ok(results(1001, 1036, 15).includes(105020));
   assert.ok(results(1001, 1036).includes(142034));
-  assert.ok(results(110027, 110028).includes(110029));
-  assert.ok(!results(1001, 1036).includes(105098));
-  assert.ok(results(105096, 105097).includes(105098));
+  assert.ok(recipes(110027, 110028).includes(110029));
+  assert.ok(!recipes(1001, 1036).includes(105098));
+  assert.ok(recipes(105096, 105097).includes(105098));
   assert.ok(results(2007, 1037).includes(2008));
   assert.ok(!results(1001, 1003).includes(2008));
-  assert.ok(results(1005, 1038).includes(2007));
+  assert.ok(recipes(1005, 1038).includes(2007));
   for (const [a, b] of [[1004, 1019], [1070, 1079], [107034, 1036], [1019, 1013], [110027, 110028]]) {
     const list = results(a, b);
     assert.deepEqual(list, results(b, a));
@@ -95,26 +94,43 @@ test('recommended pairs obey selected parents, omit the target and contain every
       assert.ok(plan.aId !== target && plan.bId !== target);
       assert.ok(allowed.has(plan.aId) && allowed.has(plan.bId));
       assert.ok(plan.normal.includes(target));
-      assert.deepEqual(sorted([...plan.normal, ...plan.uncertain]),
-        sorted(engine.reference(plan.aId, plan.bId).map(row => row.id)));
+      assert.deepEqual(sorted(plan.normal),
+        sorted(engine.reference(plan.aId, plan.bId).filter(regular).map(row => row.id)));
     }
   }
   assert.deepEqual(engine.recommend(1057, {allowed:new Set()}), []);
   assert.deepEqual(engine.recommend(105020, {level:14}), []);
 });
 
+test('target-only dragons have recipes but never appear in counts, scores or either offspring list', () => {
+  const targets = engine.children.filter(row => !regular(row));
+  assert.ok(targets.some(row => row.end));
+  for (const row of targets) {
+    const plans = engine.recommend(row.id);
+    assert.ok(plans.length, row.name);
+    for (const plan of plans) {
+      const raw = engine.reference(plan.aId,plan.bId);
+      assert.ok(raw.some(r => r.id === row.id));
+      const ids = raw.filter(regular).map(r => r.id);
+      assert.deepEqual(plan.normal,ids);
+      assert.deepEqual(engine.pairResult(plan.aId,plan.bId).normal,ids);
+      assert.equal(plan.score[0],ids.length);
+    }
+  }
+});
+
 test('pruning preserves all ties and IDs, even when changing levels on the same engine', () => {
   const allowed = new Set([1001,1002,1003,1004,1005,1006,1009,1011,1013,1019,1023,1036,1037,1038,
     1070,1079,103032,131027,107034,2020,2021,2007,2003,2008,105096,105097]);
   // With a limit above the number of possible pairs, the score cutoff never fires.
-  for (const target of [1006,1023,1057,107034,103032,105020,2007,101095,105098,142034]) {
+  for (const target of [1006,1023,1057,107034,103032,105020,2007,101095,105098,142034,101022,113024]) {
     for (const level of [15,14,15]) {
       const all = engine.recommend(target, {allowed,level,limit:1000});
       const top = engine.recommend(target, {allowed,level,limit:5});
       assert.deepEqual(top, all.slice(0,5));
       for (const p of top) {
-        const {normal,uncertain} = engine.pairResult(p.left.at(-1), p.right.at(-1), level);
-        assert.deepEqual([p.normal,p.uncertain],[normal,uncertain]);
+        const {normal} = engine.pairResult(p.left.at(-1), p.right.at(-1), level);
+        assert.deepEqual(p.normal,normal);
       }
     }
   }

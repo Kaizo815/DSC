@@ -17,6 +17,8 @@
   const status = row => catalog.breedingStatus(row, data.updated);
 
   const children = data.rows.filter(row => status(row) !== 'off');
+  // A recipe can be queried as a target without belonging to the regular offspring pool.
+  const isOffspring = row => status(row) === 'normal' && !row.end;
   const named = new Set(children.flatMap(row => (row.rules || []).filter(Number.isInteger)));
   const difficulty = row => (status(row) === 'normal' ? 0 : 20) + row.rarity * 2 + row.types.length;
   const preferred = (a, b) => difficulty(a) - difficulty(b) || a.id - b.id;
@@ -146,15 +148,13 @@
 
   function pairResult(aId, bId, level = 15) {
     const list = reference(aId, bId, level);
-    return { aId, bId, normal: list.filter(x => status(x) === 'normal').map(x => x.id),
-      uncertain: list.filter(x => status(x) === 'uncertain').map(x => x.id) };
+    return { aId, bId, normal: list.filter(isOffspring).map(x => x.id) };
   }
 
-  function ranking(a, b, childIds, pendingIds, target) {
+  function ranking(a, b, childIds, target) {
     const others = childIds.filter(id => id !== target);
-    const uncertain = pendingIds.filter(id => id !== target);
     const times = others.map(id => byId.get(id).seconds || Infinity);
-    return [others.length, uncertain.length, Math.max(0, ...times), times.reduce((a, b) => a + b, 0),
+    return [others.length, Math.max(0, ...times), times.reduce((a, b) => a + b, 0),
       difficulty(a) + difficulty(b) + (a.id === b.id ? 12 : 0), a.id, b.id];
   }
   function compare(a, b) {
@@ -199,8 +199,8 @@
   // Slot 0: a parent supplies every required color. Slots 1/2, 3/4, 5/6:
   // complementary parts of a two- or three-color set. Slots 7/8: raw recipe.
   // More complex cases always pass through the full predicate below.
-  const normalPool = children.filter(x => status(x) === 'normal').sort(byTime);
-  const pendingPool = children.filter(x => status(x) === 'uncertain').sort(byTime);
+  const normalPool = children.filter(isOffspring).sort(byTime);
+  const targetOnly = children.filter(row => !isOffspring(row));
   const stride = 9;
   const wordCount = Math.ceil(normalPool.length / 32);
   let requirements;
@@ -276,18 +276,15 @@
   }
 
   // Only a strictly worse count is safe to discard. Score all ties fully.
-  function contender(ctx, maxNormal, maxPending) {
-    const normal = [], uncertain = [];
+  function contender(ctx, maxNormal) {
+    const normal = [];
     for (const child of normalPool) if (qualifies(child, ctx)) {
       if (normal.push(child.id) > maxNormal) return null;
     }
-    for (const child of pendingPool) if (qualifies(child, ctx)) {
-      if (uncertain.push(child.id) > maxPending && normal.length === maxNormal) return null;
-    }
-    if (!normal.length && !uncertain.length && olympusFallback(ctx)) {
-      (status(byId.get(OLYMPUS)) === 'normal' ? normal : uncertain).push(OLYMPUS);
-    }
-    return {normal, uncertain};
+    // Preserve the original fallback rule: hiding a recipe cannot create a new match.
+    if (!normal.length && olympusFallback(ctx) && isOffspring(byId.get(OLYMPUS)) &&
+        !targetOnly.some(child => qualifies(child, ctx))) normal.push(OLYMPUS);
+    return {normal};
   }
 
   function recommend(target, { level = 15, allowed = null, limit = 5 } = {}) {
@@ -303,8 +300,8 @@
     }
     candidates.sort((a,b) => a.bound - b.bound || a.index - b.index);
     const best = [], visited = new Set();
-    const normalTarget = status(row) === 'normal' ? 1 : 0;
-    let maxNormal = Infinity, maxPending = Infinity;
+    const normalTarget = isOffspring(row) ? 1 : 0;
+    let maxNormal = Infinity;
     for (const [left, right] of joins(row)) {
       const xs = candidates.filter(x => x.bound <= maxNormal && left(x.p));
       if (!xs.length) continue;
@@ -322,18 +319,17 @@
           visited.add(key);
           const ctx = pairContext(x.p, y.p, level);
           if (!qualifies(row, ctx) && !(target === OLYMPUS && olympusFallback(ctx))) continue;
-          const result = contender(ctx, maxNormal, maxPending);
-          if (!result || (!result.normal.includes(target) && !result.uncertain.includes(target))) continue;
+          const result = contender(ctx, maxNormal);
+          if (!result || (normalTarget && !result.normal.includes(target))) continue;
           const a = families[i][0];
           const b = families[j][i === j && families[j].length > 1 ? 1 : 0];
-          const score = ranking(a, b, result.normal, result.uncertain, target);
+          const score = ranking(a, b, result.normal, target);
           if (best.length === limit && compare({score}, best[limit-1]) >= 0) continue;
           best.push({aId:a.id, bId:b.id, ...result, score, left:families[i].map(r=>r.id), right:families[j].map(r=>r.id)});
           best.sort(compare);
           if (best.length > limit) best.pop();
           if (best.length === limit) {
             maxNormal = best[limit-1].score[0] + normalTarget;
-            maxPending = best[limit-1].score[1] + (1 - normalTarget);
           }
         }
       }

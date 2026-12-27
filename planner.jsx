@@ -1,12 +1,14 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
+import Input from 'antd/es/input';
+import Modal from 'antd/es/modal';
 import Button from 'antd/es/button';
 import Checkbox from 'antd/es/checkbox';
 import Empty from 'antd/es/empty';
 import Segmented from 'antd/es/segmented';
 import Spin from 'antd/es/spin';
 import Select from 'antd/es/select';
-import { ArrowRightOutlined, DownOutlined, SearchOutlined, PlusOutlined, SwapOutlined, ClockCircleOutlined } from '@ant-design/icons';
-import { title, elementName, Elements, Picture, Portrait, TraitLine, duration, nameQuery, nameRank } from './dragon-ui.jsx';
+import { ArrowRightOutlined, DownOutlined, SearchOutlined, CloseCircleFilled, PlusOutlined, SwapOutlined, ClockCircleOutlined } from '@ant-design/icons';
+import { title, elementName, Elements, Picture, TraitLine, duration, nameQuery, nameRank } from './dragon-ui.jsx';
 import { FavActions } from './library.jsx';
 import { FilterPicker } from './filter-picker.jsx';
 
@@ -14,48 +16,90 @@ function DragonSelect({value, onChange, model, lang, parent=false, allowed, labe
   const [elements, setElements] = useState([]);
   const [exact, setExact] = useState(true);
   const [open, setOpen] = useState(false);
-  const select = useRef(null);
-  const navigating = useRef(false);
-  // Finishing input on a phone can send Enter, a blur without a focus target, or both.
-  function onKey(event) {
-    if (event.target.id!==id) return;
-    if (event.nativeEvent.isComposing || event.keyCode===229) {
-      event.stopPropagation();
-    } else if (event.key==='ArrowDown' || event.key==='ArrowUp') {
-      navigating.current=true;
-    } else if (event.key==='Enter' && event.target.value && !navigating.current) {
-      event.stopPropagation();
-    }
-  }
-  function onBlur(event) {
-    if (event.target.id===id && event.target.value && !event.relatedTarget) event.stopPropagation();
-  }
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(32);
+  const search = useRef(null);
+  const focusOnOpen = useRef(false);
+  const list = useRef(null);
   const options = useMemo(() => {
     const source = exact ? model.exactAll(elements) : model.all;
     return source.filter(d => (!parent || model.engine.parentIds.has(d.gameId)) &&
       (!allowed || allowed.has(d.gameId)) && (!onlyNormal || model.status(d.definition)==='normal') &&
-      (exact || elements.every(t=>d.definition.types.includes(t)))).map(d =>
-      ({ value:d.gameId, label:title(d,lang), search:d.search, d }));
-  },[model,lang,parent,allowed,onlyNormal,elements,exact]);
-  return <div className="dragon-picker" onKeyDownCapture={onKey} onBlurCapture={onBlur}
-    onInputCapture={()=>{navigating.current=false;}}>
-    <Select id={id} className="dragon-select" aria-label={label} allowClear prefix={<SearchOutlined/>}
-      ref={select} open={open} onOpenChange={next=>{navigating.current=false;setOpen(next);}}
-      popupMatchSelectWidth={Math.min(innerWidth-40,330)}
-      placeholder={label} value={value || undefined} onChange={v=>onChange(v || null)} options={options}
-      labelRender={({value})=>value && title(model.byId.get(value),lang)}
-      showSearch={{filterOption:(s,o)=>o.search.includes(nameQuery(s)),
-        filterSort:(a,b,{searchValue})=>{
-          const q=nameQuery(searchValue);
-          return q ? nameRank(a,q)-nameRank(b,q) : 0;
-        }}}
-      optionRender={({data:{d}})=><div className="dragon-option">
-        <Picture lang={lang} d={d} key={d.gameId}/><span><b>{title(d,lang)}</b>{!parent && model.status(d.definition)==='off' && <small>不可繁育</small>}</span>
-        <span className="option-types">{d.elementImages.map((src,i)=>src && <img key={i} alt={elementName(d.definition.types[i],lang,model.data)} src={src}/>)}</span>
-      </div>} listHeight={294} notFoundContent="没有符合条件的龙"/>
-    <FilterPicker kind="element" id={id+'-element'} options={model.types} selected={elements}
-      change={setElements} {...{model,lang,exact,setExact}} count={options.length}
-      onApply={()=>{select.current?.focus();setOpen(true);}}/>
+      (exact || elements.every(t=>d.definition.types.includes(t))));
+  },[model,parent,allowed,onlyNormal,elements,exact]);
+  const matches = useMemo(()=>{
+    const q=nameQuery(query);
+    if (!q) return options;
+    return options.filter(d=>d.search.includes(q)).sort((a,b)=>nameRank(a,q)-nameRank(b,q));
+  },[options,query]);
+  useEffect(()=>{
+    setLimit(32);
+    if (list.current) list.current.scrollTop=0;
+  },[matches,open]);
+
+  function showPicker(focus) {
+    focusOnOpen.current=focus;
+    setQuery('');
+    setOpen(true);
+  }
+  function choose(next) {
+    setOpen(false);
+    onChange(next);
+  }
+  function move(event) {
+    if (event.nativeEvent.isComposing || event.keyCode===229) return;
+    if (event.key==='ArrowDown' || event.key==='ArrowUp') {
+      event.preventDefault();
+      const down=event.key==='ArrowDown';
+      if (event.target===search.current?.input) list.current?.firstElementChild?.focus();
+      else if (down) event.target.nextElementSibling?.focus();
+      else if (event.target.previousElementSibling) event.target.previousElementSibling.focus();
+      else search.current?.focus();
+    }
+  }
+  const filterProps={kind:'element', options:model.types, selected:elements, change:setElements,
+    model,lang,exact,setExact};
+  const selected=model.byId.get(value);
+  return <div className="dragon-picker">
+    <div className="dragon-select">
+      <button id={id} type="button" className={'choose-dragon'+(selected?'':' placeholder')}
+        aria-haspopup="dialog" aria-expanded={open} aria-label={label+(selected?' '+title(selected,lang):'')}
+        onClick={()=>showPicker(true)}>
+        <SearchOutlined/><span>{selected?title(selected,lang):label}</span>
+      </button>
+      {selected && <button type="button" className="clear-dragon" aria-label={'清空'+label.slice(2)}
+        onClick={()=>choose(null)}><CloseCircleFilled/></button>}
+    </div>
+    <FilterPicker {...filterProps} id={id+'-element'} count={options.length} onApply={()=>showPicker(false)}/>
+    <Modal open={open} onCancel={()=>setOpen(false)} title={label} width={480} footer={null}
+      mask={{closable:false}} className="dragon-dialog" destroyOnHidden>
+      <div className="picker-search">
+        <Input ref={search} id={id+'-search'} autoFocus={focusOnOpen.current} prefix={<SearchOutlined/>} placeholder="搜索中英文龙名"
+          aria-label="搜索龙名" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
+          enterKeyHint="done" allowClear value={query} onChange={event=>setQuery(event.target.value)}
+          onKeyDown={move} onPressEnter={event=>{
+            if (!event.nativeEvent.isComposing && event.keyCode!==229) {
+              event.preventDefault();
+              search.current?.blur();
+            }
+          }}/>
+        <FilterPicker {...filterProps} id={id+'-search-element'} count={matches.length} onApply={()=>search.current?.blur()}/>
+      </div>
+      <div className="picker-results" ref={list} onKeyDown={move} onScroll={event=>{
+        const el=event.currentTarget;
+        if (el.scrollHeight-el.scrollTop-el.clientHeight<150 && limit<matches.length) setLimit(limit+32);
+      }}>
+        {matches.slice(0,limit).map(d=><button type="button" key={d.gameId}
+          className="dragon-option" aria-pressed={d.gameId===value} onClick={()=>choose(d.gameId)}>
+          <Picture lang={lang} d={d}/><span><b>{title(d,lang)}</b>
+            {!parent && model.status(d.definition)==='off' && <small>不可繁育</small>}</span>
+          <span className="option-types">{d.elementImages.map((src,i)=>src && <img key={i}
+            alt={elementName(d.definition.types[i],lang,model.data)} src={src}/>)}</span>
+        </button>)}
+        {!matches.length && <div className="picker-empty" role="status">没有符合条件的龙</div>}
+        {limit<matches.length && <Button type="link" block onClick={()=>setLimit(limit+32)}>加载更多</Button>}
+      </div>
+    </Modal>
   </div>;
 }
 
@@ -83,7 +127,7 @@ function usePlans(model, id, allowed, level) {
       if (location.protocol==='file:' || typeof Worker === 'undefined') fallback();
       else {
         const reuse = !!idle.current;
-        worker = idle.current || new Worker('./breeding-worker.js?v=20261227-fast1');
+        worker = idle.current || new Worker('./breeding-worker.js?v=20261227-pick2');
         idle.current = null;
         worker.onmessage = event => {
           if (!active) return;
@@ -129,25 +173,15 @@ function Children({ids,target,model,lang,open}) {
 }
 
 function Results({plan,target,model,lang,open}) {
-  const props={target,model,lang,open};
-  const primary=target ? [target,...plan.normal.filter(id=>id!==target)] : plan.normal;
-  const others=plan.uncertain.filter(id=>id!==target);
+  const ids=plan.normal.includes(target) ? [target,...plan.normal.filter(id=>id!==target)] : plan.normal;
   return <div className="results">
-    {!!primary.length && <Children ids={primary} {...props}/>}
-    {!primary.length && !others.length && <p className="muted result-hint">暂无匹配的后代</p>}
-    {!!others.length && <details className="more-children" open={!primary.length}>
-      <summary>其他可能的后代（{others.length}）</summary>
-      <Children ids={others} {...props}/>
-    </details>}
+    {ids.length ? <Children {...{ids,target,model,lang,open}}/> : <p className="muted result-hint">暂无常规后代</p>}
   </div>;
 }
 
 function Plan({plan,index,target,model,lang,open,goPair}) {
-  const [expanded,setExpanded] = useState(index===0);
-  const [a,setA]=useState(plan.aId), [b,setB]=useState(plan.bId);
-  const alternatives = plan.left.length>1 || plan.right.length>1;
-  const max = Math.max(0,...[...plan.normal,...plan.uncertain].filter(id=>id!==target).map(id=>model.byId.get(id).seconds));
-  const options = ids => ids.map(id=>({value:id,label:title(model.byId.get(id),lang)}));
+  const [expanded,setExpanded] = useState(false);
+  const {aId:a,bId:b}=plan;
   return <article className={'plan' + (expanded?' expanded':'')} data-left={a} data-right={b}>
     <div className="plan-head">
       <span className="plan-index">{index+1}</span>
@@ -157,17 +191,11 @@ function Plan({plan,index,target,model,lang,open,goPair}) {
         <Parent id={b} model={model} lang={lang} open={open}/>
       </div>
       <button className="result-button" type="button" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
-        <span><b>{plan.normal.length+plan.uncertain.length} 种可能的后代</b>{max>0 && <small>其他最长 {duration(max)}</small>}</span>
-        <DownOutlined rotate={expanded?180:0}/>
+        <b>{plan.normal.length} 种后代</b><DownOutlined rotate={expanded?180:0}/>
       </button>
     </div>
     {expanded && <>
-      {(a===b || alternatives) && <div className="alternate">
-        {a===b && <span>需两只同名龙</span>}
-        {alternatives && <span><SwapOutlined/> 同条件亲本</span>}
-        {plan.left.length>1 && <Select size="small" value={a} options={options(plan.left)} aria-label="替换第一亲本" onChange={setA}/>}
-        {plan.right.length>1 && <Select size="small" value={b} options={options(plan.right)} aria-label="替换第二亲本" onChange={setB}/>}
-      </div>}
+      {a===b && <p className="muted result-hint">需两只同名龙</p>}
       <Results plan={plan} target={target} model={model} lang={lang} open={open}/>
       <div className="plan-end"><Button type="link" size="small" onClick={()=>goPair(a,b)}>查看此组合 <ArrowRightOutlined/></Button></div>
     </>}
@@ -179,6 +207,12 @@ function Recommended({target,book,model,level,allowed,open,goPair}) {
   const state=model.engine.status(d?.definition);
   const valid=!!d && state!=='off' && (d.definition.level||0)<=level;
   const plans=usePlans(model,valid?target:null,allowed,level);
+  const recommendations=useRef(null);
+  useEffect(()=>{
+    if (!plans?.length || innerWidth>900) return;
+    const frame=requestAnimationFrame(()=>recommendations.current?.scrollIntoView({block:'nearest'}));
+    return ()=>cancelAnimationFrame(frame);
+  },[plans]);
   const lang=book.lang;
   if (!d) return <div className="blank"><Empty description="请选择目标龙"/></div>;
   return <div className="plan-layout">
@@ -187,7 +221,7 @@ function Recommended({target,book,model,level,allowed,open,goPair}) {
         <h2>{title(d,lang)}</h2>
         <FavActions book={book} dragon={d}/>
       </div>
-      <Portrait key={d.gameId} d={d} lang={lang}/>
+      <div className="portrait hero-art"><Picture key={d.gameId} d={d} lang={lang} priority/></div>
       <div className="target-facts">
         <Elements d={d} lang={lang} model={model}/>
         <div className="between"><TraitLine d={d} lang={lang}/><span><ClockCircleOutlined/> 孵化 {duration(d.seconds)}</span></div>
@@ -196,7 +230,7 @@ function Recommended({target,book,model,level,allowed,open,goPair}) {
       {d.definition.board===2 && <p className="attention">仅限极地区域</p>}
       {!d.definition.noParent && <Button onClick={()=>goPair(target)} block>用作亲本</Button>}
     </aside>
-    <div className="recommendations">
+    <div className="recommendations" ref={recommendations}>
       <div className="plan-intro"><h2>推荐组合</h2></div>
       {state==='off' ? <div className="blank">
         <Empty description={d.definition.noParent?'这条龙无法通过繁育获得，也不能作为亲本。':'这条龙无法通过繁育获得，但可以用作亲本。'}/>
@@ -228,7 +262,7 @@ function Manual({a,b,model,lang,level,allowed,open,choose}) {
     </div>
     {first && first===second && <p className="attention">需两只同名龙</p>}
     {result ? <div className="manual-results">
-      <h2>可能的后代 <span>{result.normal.length+result.uncertain.length} 种</span></h2>
+      <h2>可能的后代 <span>{result.normal.length} 种</span></h2>
       <Results plan={result} model={model} lang={lang} open={open}/>
     </div> : <div className="blank"><Empty description="请选择双亲"/></div>}
   </div>;
@@ -239,7 +273,7 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
   const pair=route.name==='pair', lang=book.lang;
   const [scope,setScope]=useState('all'), [full,setFull]=useState(true);
   const [normal,setNormal]=useState(false);
-  const [lastTarget,setLastTarget]=useState(route.target || 1057);
+  const [lastTarget,setLastTarget]=useState(route.target || null);
   const [lastPair,setLastPair]=useState([route.a,route.b]);
   const level=full?15:14;
   const group=book.groups.find(g=>g.id===scope);
@@ -247,7 +281,7 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
     :group?new Set(group.members.map(Number)):null,[group,scope,book.fav]);
   useEffect(()=>{
     if (pair) setLastPair([route.a,route.b]);
-    else if (route.target) setLastTarget(route.target);
+    else setLastTarget(route.target || null);
   },[route,pair]);
   useEffect(()=>{
     if (!group && scope!=='all' && scope!=='fav') setScope('all');
