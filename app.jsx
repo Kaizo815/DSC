@@ -167,7 +167,7 @@ const scripts = new Map();
 function loadScript(file) {
   if (!scripts.has(file)) {
     const script=document.createElement('script');
-    script.src='./'+file+'?v=20261227-pick2';
+    script.src='./'+file+'?v=20261227-icons';
     scripts.set(file,new Promise((resolve,reject)=>{
       script.onload=resolve;
       script.onerror=()=>{scripts.delete(file);script.remove();reject();};

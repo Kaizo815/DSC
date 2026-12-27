@@ -12,6 +12,13 @@ import { title, elementName, Elements, Picture, TraitLine, duration, nameQuery, 
 import { FavActions } from './library.jsx';
 import { FilterPicker } from './filter-picker.jsx';
 
+function TypeIcons({d,lang,model}) {
+  return <span className="type-icons">{d.definition.types.map((type,i)=>{
+    const name=elementName(type,lang,model.data);
+    return d.elementImages[i] ? <img key={type} alt={name} src={d.elementImages[i]}/> : <span key={type}>{name}</span>;
+  })}</span>;
+}
+
 function DragonSelect({value, onChange, model, lang, parent=false, allowed, label, id, onlyNormal=false}) {
   const [elements, setElements] = useState([]);
   const [exact, setExact] = useState(true);
@@ -93,8 +100,7 @@ function DragonSelect({value, onChange, model, lang, parent=false, allowed, labe
           className="dragon-option" aria-pressed={d.gameId===value} onClick={()=>choose(d.gameId)}>
           <Picture lang={lang} d={d}/><span><b>{title(d,lang)}</b>
             {!parent && model.status(d.definition)==='off' && <small>不可繁育</small>}</span>
-          <span className="option-types">{d.elementImages.map((src,i)=>src && <img key={i}
-            alt={elementName(d.definition.types[i],lang,model.data)} src={src}/>)}</span>
+          <TypeIcons d={d} lang={lang} model={model}/>
         </button>)}
         {!matches.length && <div className="picker-empty" role="status">没有符合条件的龙</div>}
         {limit<matches.length && <Button type="link" block onClick={()=>setLimit(limit+32)}>加载更多</Button>}
@@ -127,7 +133,7 @@ function usePlans(model, id, allowed, level) {
       if (location.protocol==='file:' || typeof Worker === 'undefined') fallback();
       else {
         const reuse = !!idle.current;
-        worker = idle.current || new Worker('./breeding-worker.js?v=20261227-pick2');
+        worker = idle.current || new Worker('./breeding-worker.js?v=20261227-icons');
         idle.current = null;
         worker.onmessage = event => {
           if (!active) return;
@@ -155,8 +161,26 @@ function Parent({id,model,lang,open}) {
   </button>;
 }
 
-function Children({ids,target,model,lang,open}) {
-  return <table className="outcomes">
+function OutcomePreview({ids,model,lang}) {
+  const groups=new Map();
+  for (const id of ids) {
+    const d=model.byId.get(id);
+    const key=d.definition.types.slice().sort().join('/');
+    const group=groups.get(key);
+    if (group) group.count++;
+    else groups.set(key,{key,d,count:1});
+  }
+  return <span className="outcome-preview">
+    {Array.from(groups.values(),({key,d,count})=><span className="outcome-group" key={key}>
+      <TypeIcons d={d} lang={lang} model={model}/>
+      {count>1 && <span>×{count}</span>}
+    </span>)}
+  </span>;
+}
+
+function Results({ids,target,model,lang,open}) {
+  if (!ids.length) return <p className="results muted result-hint">暂无常规后代</p>;
+  return <div className="results"><table className="outcomes">
     <thead><tr><th>后代名称</th><th>属性</th><th>孵化时间</th></tr></thead>
     <tbody>{ids.map(id=>{
       const d=model.byId.get(id);
@@ -165,23 +189,17 @@ function Children({ids,target,model,lang,open}) {
           <Picture lang={lang} d={d}/><span><b>{title(d,lang)}</b>{id===target && <em>目标</em>}
           {d.definition.level>0 && <small>双亲均需 {d.definition.level} 级</small>}</span>
         </button></td>
-        <td><Elements d={d} lang={lang} model={model} compact/></td>
+        <td><TypeIcons d={d} lang={lang} model={model}/></td>
         <td>{duration(d.seconds)}</td>
       </tr>;
     })}</tbody>
-  </table>;
-}
-
-function Results({plan,target,model,lang,open}) {
-  const ids=plan.normal.includes(target) ? [target,...plan.normal.filter(id=>id!==target)] : plan.normal;
-  return <div className="results">
-    {ids.length ? <Children {...{ids,target,model,lang,open}}/> : <p className="muted result-hint">暂无常规后代</p>}
-  </div>;
+  </table></div>;
 }
 
 function Plan({plan,index,target,model,lang,open,goPair}) {
   const [expanded,setExpanded] = useState(false);
   const {aId:a,bId:b}=plan;
+  const ids=plan.normal.includes(target) ? [target,...plan.normal.filter(id=>id!==target)] : plan.normal;
   return <article className={'plan' + (expanded?' expanded':'')} data-left={a} data-right={b}>
     <div className="plan-head">
       <span className="plan-index">{index+1}</span>
@@ -191,12 +209,13 @@ function Plan({plan,index,target,model,lang,open,goPair}) {
         <Parent id={b} model={model} lang={lang} open={open}/>
       </div>
       <button className="result-button" type="button" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
-        <b>{plan.normal.length} 种后代</b><DownOutlined rotate={expanded?180:0}/>
+        <OutcomePreview ids={ids} model={model} lang={lang}/>
+        <b>{ids.length} 种后代</b><DownOutlined rotate={expanded?180:0}/>
       </button>
     </div>
     {expanded && <>
       {a===b && <p className="muted result-hint">需两只同名龙</p>}
-      <Results plan={plan} target={target} model={model} lang={lang} open={open}/>
+      <Results ids={ids} target={target} model={model} lang={lang} open={open}/>
       <div className="plan-end"><Button type="link" size="small" onClick={()=>goPair(a,b)}>查看此组合 <ArrowRightOutlined/></Button></div>
     </>}
   </article>;
@@ -263,7 +282,7 @@ function Manual({a,b,model,lang,level,allowed,open,choose}) {
     {first && first===second && <p className="attention">需两只同名龙</p>}
     {result ? <div className="manual-results">
       <h2>可能的后代 <span>{result.normal.length} 种</span></h2>
-      <Results plan={result} model={model} lang={lang} open={open}/>
+      <Results ids={result.normal} model={model} lang={lang} open={open}/>
     </div> : <div className="blank"><Empty description="请选择双亲"/></div>}
   </div>;
 }

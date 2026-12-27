@@ -31,7 +31,7 @@ main{flex:1}
 .muted{color:var(--muted);font-size:13px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .site-bar{background:var(--white);border-bottom:1px solid var(--line)}
-.header-inner,.brand,.nav,.right-nav,.nav-tab,.section-title,.section-title>span,.result-bar,.tools,.filters,.result-left,.newest,.card-head,.card-traits,.card-foot,.elements,.element,.fav-actions,.quick-breed,.incubation,.origin,.picker-top,.picker-bottom,.group-row,.group-form,.detail-actions,.planner-line,.planner-meta,.parent,.pair,.plan-head,.result-button,.plan-end,.child,.dragon-option,.option-types,.manual-parents,.site-footer{display:flex;align-items:center}
+.header-inner,.brand,.nav,.right-nav,.nav-tab,.section-title,.section-title>span,.result-bar,.tools,.filters,.result-left,.newest,.card-head,.card-traits,.card-foot,.elements,.element,.fav-actions,.quick-breed,.incubation,.origin,.picker-top,.picker-bottom,.group-row,.group-form,.detail-actions,.planner-line,.planner-meta,.parent,.pair,.plan-head,.result-button,.plan-end,.child,.dragon-option,.manual-parents,.site-footer{display:flex;align-items:center}
 .header-inner{min-height:74px;gap:clamp(20px,4.2vw,64px)}
 .brand{gap:11px;color:var(--ink);white-space:nowrap}
 .brand:hover{text-decoration:none}
@@ -165,8 +165,9 @@ main{flex:1}
 .dragon-option>span{min-width:0}
 .dragon-option small,.child small{display:block;color:var(--muted);font-weight:400;margin-top:2px}
 .dragon-option b,.dragon-option small{display:block;overflow-wrap:anywhere;line-height:1.35}
-.option-types{gap:2px;margin-left:auto;flex-shrink:0}
-.option-types img{width:17px;height:17px}
+.type-icons{display:flex;align-items:center;gap:2px}
+.type-icons img{width:17px;height:17px}
+.dragon-option .type-icons{margin-left:auto;flex-shrink:0}
 .plan-layout{display:grid;grid-template-columns:minmax(274px,30fr) minmax(0,83fr);gap:22px;align-items:start}
 .target-info{padding:20px;position:sticky;top:18px}
 .target-info h2,.dragon-detail .ant-modal-title{font-size:20px}
@@ -198,9 +199,17 @@ main{flex:1}
 .elements.compact{gap:3px 8px}
 .compact .element{font-size:12px;gap:3px}
 .compact .element img{width:16px;height:16px}
-.result-button{gap:14px;flex:none;justify-content:flex-end;color:var(--violet);font-size:13px;text-align:right;min-height:44px}
+.pair .compact .element:has(img){font-size:0;gap:0}
+.pair .elements.compact{gap:3px}
+.result-button{gap:8px;flex:0 0 40%;min-width:0;color:var(--violet);font-size:13px;min-height:44px;white-space:nowrap}
 .result-button .anticon{font-size:12px}
+.outcome-preview{flex:1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;min-width:0}
+.outcome-group{display:flex;align-items:center;gap:3px;padding:3px 5px;background:#f3f5fa;border-radius:6px;color:var(--copy);font-size:12px;font-variant-numeric:tabular-nums}
+.outcome-group .type-icons{gap:1px}
+.result-button:hover .outcome-group{background:var(--soft)}
 .results{border-top:1px solid var(--line)}
+.outcomes .type-icons{flex-wrap:wrap;gap:4px}
+.outcomes .type-icons img{width:20px;height:20px}
 .outcomes{table-layout:fixed;border-collapse:collapse;width:100%;text-align:left}
 .outcomes th,.outcomes td{padding:10px 18px;border-bottom:1px solid #eef0f6;vertical-align:middle;font-size:13px}
 .outcomes th{background:#f9faff;color:var(--muted);font-size:12px;font-weight:550}
@@ -238,7 +247,9 @@ main{flex:1}
   .grid{gap:14px}
   .card{padding:16px 16px 0}
   .plan-head,.pair,.parent{gap:10px}
-  .plan-head{padding:14px}
+  .plan-head{display:grid;grid-template-columns:26px minmax(0,1fr);padding:10px 14px 0;row-gap:0}
+  .result-button{grid-column:2;padding:6px 0 9px}
+  .outcome-preview{justify-content:flex-start}
   .parent>img,.parent>.missing{width:48px;height:48px}
   .elements{gap:4px 8px}
   .element{font-size:12px}
@@ -255,7 +266,6 @@ main{flex:1}
   #rarity-toggle{min-width:112px}
   .plan-layout{gap:14px}
   .target-info{padding:16px}
-  .result-button{gap:8px}
   .outcomes td,.outcomes th{padding:10px 12px}
   .outcomes th:first-child{width:44%}
   .outcomes th:last-child,.outcomes td:last-child{width:19%}
@@ -325,7 +335,7 @@ main{flex:1}
   .target-info>.target-facts{margin-top:0;gap:7px}
   .target-facts>.between{flex-wrap:wrap;font-size:12px;gap:6px}
   .target-info>p,.target-info>.ant-btn{grid-column:1/-1;margin-top:3px;font-size:12px}
-  .plan-head{padding:7px 9px;gap:7px}
+  .plan-head{grid-template-columns:20px minmax(0,1fr);padding:7px 10px 0;gap:1px 7px}
   .plan-index{min-width:20px;height:20px;font-size:12px}
   .plan{margin-bottom:6px}
   .plan-intro{margin:0 0 8px}
@@ -342,13 +352,15 @@ main{flex:1}
   .elements.compact{gap:2px 6px}
   .compact .element{font-size:11px;gap:2px}
   .compact .element img{height:14px;width:14px}
-  .result-button{min-height:44px;font-size:12px;gap:4px}
+  .result-button{grid-column:1/-1;min-height:40px;padding:5px 0 7px;font-size:12px;gap:4px}
   .result-button .anticon{font-size:10px}
+  .outcome-group{font-size:11px;padding:3px;gap:2px}
+  .outcome-group img{width:16px;height:16px}
+  .outcomes .type-icons img{width:18px;height:18px}
   .pair .parent{gap:5px;min-height:44px}
   .pair .parent b{font-size:12px;margin-bottom:2px;line-height:1.25}
   .pair .parent>img,.pair .parent>.missing{width:30px;height:30px;border-radius:6px;padding:0}
   .pair .elements.compact{gap:2px}
-  .pair .compact .element:has(img){font-size:0;gap:0}
   .pair .compact .element img{width:13px;height:13px}
   .outcomes td,.outcomes th{padding:9px 5px}
   .outcomes th:first-child,.outcomes td:first-child{width:45%;padding-left:12px}
