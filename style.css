@@ -181,9 +181,9 @@ main{flex:1}
 .attention{font-size:13px;line-height:1.7;margin-top:14px}
 .attention{color:#844914;background:#fff7e9;padding:10px 12px;border-radius:8px}
 .target-info>.ant-btn{margin-top:16px}
-.recommendations{min-width:0;scroll-margin-block:12px}
+.recommendations{min-width:0}
 .plan-intro{margin:1px 0 15px}
-.plan{margin-bottom:9px;overflow:hidden}
+.plan{margin-bottom:9px;overflow:hidden;scroll-margin-block:12px}
 .plan:last-child{margin-bottom:0}
 .plan.expanded{border-color:#c3b9f1;box-shadow:0 4px 18px #3a2a8709}
 .plan-head{gap:16px;padding:12px 18px}
@@ -247,7 +247,7 @@ main{flex:1}
   .grid{gap:14px}
   .card{padding:16px 16px 0}
   .plan-head,.pair,.parent{gap:10px}
-  .plan-head{display:grid;grid-template-columns:26px minmax(0,1fr);padding:10px 14px 0;row-gap:0}
+  .plan-head{display:grid;grid-template-columns:minmax(26px,max-content) minmax(0,1fr);padding:10px 14px 0;row-gap:0}
   .result-button{grid-column:2;padding:6px 0 9px}
   .outcome-preview{justify-content:flex-start}
   .parent>img,.parent>.missing{width:48px;height:48px}
@@ -335,8 +335,8 @@ main{flex:1}
   .target-info>.target-facts{margin-top:0;gap:7px}
   .target-facts>.between{flex-wrap:wrap;font-size:12px;gap:6px}
   .target-info>p,.target-info>.ant-btn{grid-column:1/-1;margin-top:3px;font-size:12px}
-  .plan-head{grid-template-columns:20px minmax(0,1fr);padding:7px 10px 0;gap:1px 7px}
-  .plan-index{min-width:20px;height:20px;font-size:12px}
+  .plan-head{grid-template-columns:minmax(22px,max-content) minmax(0,1fr);padding:7px 10px 0;gap:1px 7px}
+  .plan-index{min-width:22px;height:22px;font-size:12px;padding:0 3px}
   .plan{margin-bottom:6px}
   .plan-intro{margin:0 0 8px}
   .dragon-dialog.ant-modal{top:12px}

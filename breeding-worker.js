@@ -1,4 +1,4 @@
-importScripts('./catalog.js?v=20261227-icons', './breeding.js?v=20261227-icons');
+importScripts('./catalog.js?v=20261227-more', './breeding.js?v=20261227-more');
 
 let calculator;
 self.onmessage = ({ data }) => {

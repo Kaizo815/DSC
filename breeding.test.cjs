@@ -119,6 +119,34 @@ test('target-only dragons have recipes but never appear in counts, scores or eit
   }
 });
 
+test('successive pages preserve order across ties, filters and the final short page', () => {
+  for (const [target,options] of [[101022,{}],[1006,{}],[105098,{}],[1079,{level:14,
+    allowed:new Set([1001,1002,1003,1004,1005,1006,1009,1011,1013,1019,1023,1036,1037,1038,1070,1079])}]]) {
+    const expected=engine.recommend(target,{...options,limit:31});
+    const seen=[];
+    do {
+      const page=engine.recommend(target,{...options,limit:11,after:seen.at(-1)?.score});
+      assert.deepEqual(page,expected.slice(seen.length,seen.length+11));
+      seen.push(...page.slice(0,10));
+      if (page.length<=10) break;
+    } while (seen.length<30);
+    assert.deepEqual(seen,expected.slice(0,30));
+  }
+});
+
+test('double Diamond can match Capricorn without adding it to the regular offspring list', () => {
+  // Keep the limited-time case active even when the live snapshot moves past the event.
+  const active=createBreeder({...data,rows:data.rows.map(row=>row.id===101022
+    ? {...row,flags:8,rank:'rare_2',end:data.updated+1,unavailable:false} : row)});
+  const allowed=new Set([1006]);
+  const [p]=active.recommend(101022,{allowed});
+  assert.deepEqual([p.aId,p.bId],[1006,1006]);
+  assert.deepEqual(p.normal,active.pairResult(1006,1006).normal);
+  assert.ok(!p.normal.includes(101022));
+  assert.deepEqual(active.recommend(101022,{allowed,after:p.score}),[]);
+  assert.deepEqual(active.recommend(1006,{allowed}),[]);
+});
+
 test('pruning preserves all ties and IDs, even when changing levels on the same engine', () => {
   const allowed = new Set([1001,1002,1003,1004,1005,1006,1009,1011,1013,1019,1023,1036,1037,1038,
     1070,1079,103032,131027,107034,2020,2021,2007,2003,2008,105096,105097]);

@@ -109,19 +109,29 @@ function DragonSelect({value, onChange, model, lang, parent=false, allowed, labe
   </div>;
 }
 
+const PAGE_SIZE=10;
+const DIAMOND=1006;
+
 function usePlans(model, id, allowed, level) {
   const [result, setResult] = useState(null);
+  const [next, setNext] = useState(null);
   const idle = useRef(null);
   useEffect(() => () => {
     idle.current?.terminate();
     idle.current = null;
   }, [model]);
   const request = useMemo(() => ({model,id,allowed,level}), [model,id,allowed,level]);
+  const page=next?.request===request ? next : null;
   useEffect(() => {
     if (!id) return;
     let active = true, worker, timer;
-    const finish = plans => { if (active) setResult({request,plans}); };
-    const options = {allowed,level,limit:5};
+    const previous=page?.previous || [];
+    const finish = rows => {
+      if (!active) return;
+      const plans=rows ? previous.concat(rows.slice(0,PAGE_SIZE)) : (page ? previous : null);
+      setResult({request,page,plans,more:rows ? rows.length>PAGE_SIZE : !!page,failed:!rows});
+    };
+    const options = {allowed,level,limit:PAGE_SIZE+1,after:previous.at(-1)?.score};
     const fallback = () => {
       worker?.terminate();
       timer = setTimeout(() => {
@@ -133,7 +143,7 @@ function usePlans(model, id, allowed, level) {
       if (location.protocol==='file:' || typeof Worker === 'undefined') fallback();
       else {
         const reuse = !!idle.current;
-        worker = idle.current || new Worker('./breeding-worker.js?v=20261227-icons');
+        worker = idle.current || new Worker('./breeding-worker.js?v=20261227-more');
         idle.current = null;
         worker.onmessage = event => {
           if (!active) return;
@@ -150,8 +160,12 @@ function usePlans(model, id, allowed, level) {
       }
     } catch { fallback(); }
     return () => {active=false;clearTimeout(timer);worker?.terminate();};
-  }, [request]);
-  return result?.request===request ? result.plans : undefined;
+  }, [request,page]);
+  const current=result?.request===request ? result : null;
+  return {
+    plans:current?.plans,more:current?.more,loading:current?.page!==page,failed:current?.failed,
+    loadMore:()=>setNext({request,previous:current.plans}),
+  };
 }
 
 function Parent({id,model,lang,open}) {
@@ -225,13 +239,24 @@ function Recommended({target,book,model,level,allowed,open,goPair}) {
   const d=model.byId.get(target);
   const state=model.engine.status(d?.definition);
   const valid=!!d && state!=='off' && (d.definition.level||0)<=level;
-  const plans=usePlans(model,valid?target:null,allowed,level);
+  const ranked=usePlans(model,valid?target:null,allowed,level);
+  const diamondPlan=useMemo(()=>{
+    if (!valid || target===DIAMOND || (allowed && !allowed.has(DIAMOND))) return null;
+    return model.engine.recommend(target,{level,allowed:new Set([DIAMOND]),limit:1})[0];
+  },[model,target,valid,allowed,level]);
+  const [selectedDiamond,setSelectedDiamond]=useState(null);
+  const onlyDiamond=!!diamondPlan && selectedDiamond===diamondPlan;
+  const plans=onlyDiamond ? [diamondPlan] : ranked.plans;
   const recommendations=useRef(null);
+  const first=plans?.[0];
   useEffect(()=>{
-    if (!plans?.length || innerWidth>900) return;
-    const frame=requestAnimationFrame(()=>recommendations.current?.scrollIntoView({block:'nearest'}));
+    if (!first || innerWidth>900) return;
+    const frame=requestAnimationFrame(()=>{
+      const cards=recommendations.current?.querySelectorAll('.plan');
+      if (cards?.length) cards[Math.min(4,cards.length-1)].scrollIntoView({block:'nearest'});
+    });
     return ()=>cancelAnimationFrame(frame);
-  },[plans]);
+  },[first]);
   const lang=book.lang;
   if (!d) return <div className="blank"><Empty description="请选择目标龙"/></div>;
   return <div className="plan-layout">
@@ -250,7 +275,10 @@ function Recommended({target,book,model,level,allowed,open,goPair}) {
       {!d.definition.noParent && <Button onClick={()=>goPair(target)} block>用作亲本</Button>}
     </aside>
     <div className="recommendations" ref={recommendations}>
-      <div className="plan-intro"><h2>推荐组合</h2></div>
+      <div className="plan-intro between"><h2>推荐组合</h2>
+        {diamondPlan && <Checkbox checked={onlyDiamond}
+          onChange={e=>setSelectedDiamond(e.target.checked ? diamondPlan : null)}>只看双原钻</Checkbox>}
+      </div>
       {state==='off' ? <div className="blank">
         <Empty description={d.definition.noParent?'这条龙无法通过繁育获得，也不能作为亲本。':'这条龙无法通过繁育获得，但可以用作亲本。'}/>
       </div> : !valid ? <div className="blank"><Empty description="请勾选双亲均达 15 级，查看满足等级条件的组合。"/></div>
@@ -259,6 +287,8 @@ function Recommended({target,book,model,level,allowed,open,goPair}) {
       : !plans.length ? <div className="blank"><Empty description={allowed ? '这个范围内没有匹配的亲本，试试全部亲本。' : '未找到符合当前条件的组合。'}/></div>
       : plans.map((plan,i)=><Plan key={[target,plan.aId,plan.bId,level].join('-')} plan={plan} index={i} target={target}
           model={model} lang={lang} open={open} goPair={goPair}/>)}
+      {!onlyDiamond && ranked.more && <Button className="load-more more-plans" icon={<PlusOutlined/>}
+        loading={ranked.loading} onClick={ranked.loadMore}>{ranked.failed?'重试加载':'查看更多组合'}</Button>}
     </div>
   </div>;
 }

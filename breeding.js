@@ -287,7 +287,7 @@
     return {normal};
   }
 
-  function recommend(target, { level = 15, allowed = null, limit = 5 } = {}) {
+  function recommend(target, { level = 15, allowed = null, limit = 5, after = null } = {}) {
     const row = byId.get(target);
     if (limit <= 0 || status(row) === 'off' || (row.level || 0) > level) return [];
     const families = groups(target, allowed);
@@ -324,6 +324,8 @@
           const a = families[i][0];
           const b = families[j][i === j && families[j].length > 1 ? 1 : 0];
           const score = ranking(a, b, result.normal, target);
+          // Both parent IDs break ties, so a page can resume after this exact combination.
+          if (after && compare({score}, {score:after}) <= 0) continue;
           if (best.length === limit && compare({score}, best[limit-1]) >= 0) continue;
           best.push({aId:a.id, bId:b.id, ...result, score, left:families[i].map(r=>r.id), right:families[j].map(r=>r.id)});
           best.sort(compare);
