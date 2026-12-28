@@ -11,7 +11,7 @@ import Tag from 'antd/es/tag';
 import zhCN from 'antd/es/locale/zh_CN';
 import { AppstoreOutlined, BookOutlined, ClusterOutlined, ReloadOutlined, StarOutlined, StarFilled,
   FolderOpenOutlined, SearchOutlined, ClockCircleOutlined, ArrowUpOutlined, ArrowRightOutlined,
-  ExportOutlined, PlusOutlined, HistoryOutlined } from '@ant-design/icons';
+  ExportOutlined, PlusOutlined } from '@ant-design/icons';
 import { useLibrary, FavActions, GroupsDialog } from './library.jsx';
 import { Elements, Picture, catalogModel, title, TraitLine, DragonDetail, day, duration, stages, stageName, elementName, nameQuery, nameRank } from './dragon-ui.jsx';
 import { FilterPicker } from './filter-picker.jsx';
@@ -42,14 +42,18 @@ function Header({page,book,navigate,model,refresh,busy}) {
   const tabs=[['catalog',<AppstoreOutlined/>,'全部图鉴'],['ticket',<BookOutlined/>,'票券圣殿'],['breed',<ClusterOutlined/>,'繁育推荐']];
   return <header className="site-bar">
     <div className="wrap header-inner">
-      <a href="#catalog" className="brand" aria-label="龙族物语图鉴首页">
+      <a href="#catalog" className="brand" aria-label="龙族物语图鉴首页" aria-describedby="catalog-date">
         <svg width="37" height="37" viewBox="0 0 40 40" fill="none" aria-hidden="true">
           <rect x="1" y="1" width="38" height="38" rx="11" fill="#5943c3"/>
           <path d="M7 16 14 9h12l7 7-13 15L7 16Z" fill="#fff"/>
           <path d="m7 16 8 1 5 14-13-15Zm26 0-8 1-5 14 13-15Z" fill="#bcb1fa"/>
           <path d="m15 17 5-8 5 8H15Z" fill="#d4cdff"/>
           <path d="M7 16h26M15 16l5 15 5-15-5-7-5 7Z" stroke="#5943c3" strokeWidth="1.3" strokeLinejoin="round"/>
-        </svg><h1>龙族物语图鉴</h1>
+        </svg>
+        <div>
+          <h1>龙族物语图鉴</h1>
+          <small id="catalog-date">数据更新 {day(model.data.updated)}</small>
+        </div>
       </a>
       <nav className="nav" aria-label="图鉴栏目">
         {tabs.map(([key,icon,label])=><button type="button" key={key} className={'nav-tab'+(page===key?' selected':'')}
@@ -168,7 +172,7 @@ const scripts = new Map();
 function loadScript(file) {
   if (!scripts.has(file)) {
     const script=document.createElement('script');
-    script.src='./'+file+'?v=20261228-focus';
+    script.src='./'+file+'?v=20261228-header';
     scripts.set(file,new Promise((resolve,reject)=>{
       script.onload=resolve;
       script.onerror=()=>{scripts.delete(file);script.remove();reject();};
@@ -272,7 +276,6 @@ function App() {
     <main className="wrap">
       <div className="section-title">
         <h2>{showPlan?'繁育推荐':page==='ticket'?'票券圣殿':'全部图鉴'}</h2>
-        <span id="catalog-date"><HistoryOutlined/> 数据更新于 {day(model.data.updated)}</span>
         <span className="sr-only" id="refresh-status" role="status">{note}</span>
       </div>
       {showPlan ? <Planner key={model.data.revision} {...{book,model,route,navigate,open}}/>

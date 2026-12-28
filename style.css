@@ -31,11 +31,12 @@ main{flex:1}
 .muted{color:var(--muted);font-size:13px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .site-bar{background:var(--white);border-bottom:1px solid var(--line)}
-.header-inner,.brand,.nav,.right-nav,.nav-tab,.section-title,.section-title>span,.result-bar,.tools,.filters,.result-left,.newest,.card-head,.card-traits,.card-foot,.elements,.element,.fav-actions,.quick-breed,.incubation,.origin,.picker-top,.picker-bottom,.group-row,.group-form,.detail-actions,.planner-line,.planner-meta,.parent,.pair,.plan-head,.result-button,.plan-end,.child,.dragon-option,.manual-parents,.site-footer{display:flex;align-items:center}
+.header-inner,.brand,.nav,.right-nav,.nav-tab,.result-bar,.tools,.filters,.result-left,.newest,.card-head,.card-traits,.card-foot,.elements,.element,.fav-actions,.quick-breed,.incubation,.origin,.picker-top,.picker-bottom,.group-row,.group-form,.detail-actions,.planner-line,.planner-meta,.parent,.pair,.plan-head,.result-button,.plan-end,.child,.dragon-option,.manual-parents,.site-footer{display:flex;align-items:center}
 .header-inner{min-height:74px;gap:clamp(20px,4.2vw,64px)}
 .brand{gap:11px;color:var(--ink);white-space:nowrap}
 .brand:hover{text-decoration:none}
-.brand h1{font-size:21px;font-weight:730;letter-spacing:-.04em}
+.brand h1{font-size:21px;font-weight:730;letter-spacing:-.04em;line-height:1.25}
+#catalog-date{display:block;color:var(--muted);font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums}
 .nav{gap:clamp(12px,2.1vw,36px);align-self:stretch}
 .nav-tab{position:relative;gap:8px;align-self:stretch;white-space:nowrap;padding:0 2px;color:var(--muted);font-size:15px;font-weight:560}
 .nav-tab>.anticon{font-size:17px}
@@ -46,9 +47,8 @@ main{flex:1}
 .right-nav .ant-segmented-item-label{min-width:42px}
 #refresh-catalog{font-size:13px;color:var(--copy);border-color:#dbe0eb}
 #refresh-catalog:hover{color:var(--violet);border-color:#9c8de9}
-.section-title{gap:16px;padding:28px 0 18px;justify-content:space-between}
+.section-title{padding:28px 0 18px}
 .section-title h2{font-size:24px;letter-spacing:-.03em}
-#catalog-date{color:var(--muted);font-size:13px;gap:6px;font-variant-numeric:tabular-nums}
 .tools,.planner-controls,.manual,.target-info,.plan,.blank{border:1px solid var(--line);border-radius:var(--radius);background:var(--white);box-shadow:var(--shadow)}
 .tools{padding:16px;gap:12px}
 .tools .ant-input-affix-wrapper{height:40px;flex:1;min-width:185px}
@@ -316,7 +316,7 @@ main{flex:1}
 }
 @media(max-width:720px){
   .wrap{width:calc(100% - 28px)}
-  .section-title{padding:20px 0 12px;gap:8px}
+  .section-title{padding:20px 0 12px}
   .section-title h2{font-size:21px}
   .nav{gap:18px}
   .nav-tab{padding:0}
@@ -333,7 +333,6 @@ main{flex:1}
   .right-nav .ant-segmented-item-label{min-width:38px}
   #refresh-catalog{width:34px;height:34px;padding:0}
   #refresh-catalog>span:not(.ant-btn-icon){display:none}
-  #catalog-date{font-size:12px}
   .shown{display:none}
   .newest{font-size:12px;gap:6px}
   .result-bar{min-height:52px;align-items:flex-start;padding:15px 0}
