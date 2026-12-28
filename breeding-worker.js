@@ -1,4 +1,4 @@
-importScripts('./catalog.js?v=20261228-sort', './breeding.js?v=20261228-sort');
+importScripts('./catalog.js?v=20261228-focus', './breeding.js?v=20261228-focus');
 
 let calculator;
 self.onmessage = ({ data }) => {

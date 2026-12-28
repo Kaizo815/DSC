@@ -1,6 +1,6 @@
-const version = '?v=20261228-sort';
+const version = '?v=20261228-focus';
 importScripts('./catalog.js' + version);
-const CACHE_NAME = 'dragon-story-shell-v24';
+const CACHE_NAME = 'dragon-story-shell-v25';
 const root = new URL('./', self.location);
 const snapshot = new URL('snapshot.js', root);
 const shell = new Set([

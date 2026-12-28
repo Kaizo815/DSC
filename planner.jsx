@@ -143,7 +143,7 @@ function usePlans(model, id, allowed, level) {
       if (location.protocol==='file:' || typeof Worker === 'undefined') fallback();
       else {
         const reuse = !!idle.current;
-        worker = idle.current || new Worker('./breeding-worker.js?v=20261228-sort');
+        worker = idle.current || new Worker('./breeding-worker.js?v=20261228-focus');
         idle.current = null;
         worker.onmessage = event => {
           if (!active) return;
@@ -243,20 +243,31 @@ function PairStar({a,b,target,level,book,model,showLabel=false}) {
   </button>;
 }
 
+function SavedGoal({target,model,lang,level,open}) {
+  const goal=model.byId.get(target);
+  const levels=level===15?'双亲均达 15 级':'至少一方低于 15 级';
+  if (!goal) return <div className="saved-info between"><span>自选双亲</span><span>{levels}</span></div>;
+  return <button type="button" className="saved-goal" onClick={()=>open(goal)}
+    aria-label={'查看目标龙 '+title(goal,lang)}>
+    <Picture d={goal} lang={lang} className="goal-art"/>
+    <span className="between"><span className="goal-label">目标龙</span>{levels}</span>
+    <strong>{title(goal,lang)}</strong>
+    <span className="goal-traits">
+      <TypeIcons d={goal} lang={lang} model={model}/>
+      <span className="incubation"><ClockCircleOutlined/>{duration(goal.seconds)}</span>
+    </span>
+  </button>;
+}
+
 function Plan({plan,index,target,model,book,level,open,goPair,saved=false}) {
   const [expanded,setExpanded] = useState(false);
   const {aId:a,bId:b}=plan;
-  const lang=book.lang, goal=model.byId.get(target);
+  const lang=book.lang;
   const ids=plan.outcomes;
   return <article className={'plan' + (expanded?' expanded':'')} data-left={a} data-right={b}>
-    {saved && <div className="saved-info between">
-      {goal ? <button type="button" onClick={()=>open(goal)}>
-        <Picture d={goal} lang={lang}/>目标 · {title(goal,lang)}
-      </button> : <span>自选双亲</span>}
-      <span>{level===15?'双亲均达 15 级':'至少一方低于 15 级'}</span>
-    </div>}
+    {saved && <SavedGoal {...{target,model,lang,level,open}}/>}
     <div className="plan-head">
-      <span className="plan-index">{index+1}</span>
+      <span className="plan-index">{saved?'双亲':index+1}</span>
       <div className="pair">
         <Parent id={a} model={model} lang={lang} open={open}/>
         <PlusOutlined className="join"/>
@@ -352,10 +363,13 @@ function SavedPairs({book,model,open,choose,query}) {
     {shown.map(({a,b,level,target,plan},index)=>plan
       ? <Plan key={pairKey(a,b)} saved {...{plan,index,target,model,book,level,open}}
           goPair={()=>choose(a,b,level,plan.target)}/>
-      : <div className="plan saved-unavailable between" key={pairKey(a,b)}>
-          <span>{[a,b].map(id=>model.byId.get(id)).filter(Boolean).map(d=>title(d,book.lang)).join(' × ')} · 组合暂不可用</span>
-          <PairStar {...{a,b,target,level,book,model}}/>
-        </div>)}
+      : <article className="plan" key={pairKey(a,b)}>
+          <SavedGoal {...{target,model,level,open}} lang={book.lang}/>
+          <div className="saved-unavailable between">
+            <span>{[a,b].map(id=>model.byId.get(id)).filter(Boolean).map(d=>title(d,book.lang)).join(' × ')} · 组合暂不可用</span>
+            <PairStar {...{a,b,target,level,book,model}}/>
+          </div>
+        </article>)}
     {pairs.length>limit && <Button className="load-more" onClick={()=>setLimit(n=>n+PAGE_SIZE)}
       icon={<PlusOutlined/>}>查看更多组合</Button>}
   </div>;

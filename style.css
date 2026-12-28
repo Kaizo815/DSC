@@ -196,8 +196,16 @@ main{flex:1}
 .pair-star:hover{background:var(--soft);color:var(--violet)}
 .pair-star[aria-pressed=true]{color:#bf7807}
 .saved-info{padding:9px 18px;font-size:13px;color:var(--muted);background:#fafbff;border-bottom:1px solid #eef0f6}
-.saved-info button{display:flex;align-items:center;gap:7px;min-width:0;text-align:left;color:var(--violet);font-weight:600}
-.saved-info button img{width:28px;height:28px;flex:none}
+.saved-goal{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 16px;width:100%;padding:10px 18px;text-align:left;background:linear-gradient(105deg,#ede9ff,#fafaff);border-bottom:1px solid #e8e4fa;color:var(--muted);font-size:12px}
+.saved-goal:focus-visible{outline-offset:-3px}
+.goal-art{grid-row:1/4;width:80px;height:80px}
+.goal-label{padding:1px 7px;border-radius:5px;background:var(--violet);color:white;font-weight:600}
+.saved-goal strong{color:var(--ink);font-size:20px;line-height:1.25;font-weight:700}
+.saved-goal:hover strong{color:var(--violet)}
+.goal-traits{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.goal-traits .type-icons{gap:4px}
+.goal-traits img{width:19px;height:19px}
+.saved-plans .plan-index{background:none;color:var(--muted);white-space:nowrap}
 .saved-info>span:last-child{flex:none;font-size:12px}
 .saved-unavailable{padding:8px 14px}
 .pair{flex:1;min-width:0;gap:16px}
@@ -354,7 +362,11 @@ main{flex:1}
   .plan-head{grid-template-columns:minmax(22px,max-content) minmax(0,1fr) auto;padding:7px 10px 0;gap:1px 7px}
   .plan-head .pair-star{min-width:32px;margin-right:-5px}
   .saved-info{padding:7px 10px;font-size:12px}
-  .saved-info>span:last-child{font-size:11px}
+  .saved-info>span:last-child,.saved-goal{font-size:11px}
+  .saved-goal{padding:8px 10px;gap:4px 10px}
+  .goal-art{width:64px;height:64px}
+  .saved-goal strong{font-size:17px}
+  .goal-traits img{width:16px;height:16px}
   .plan-index{min-width:22px;height:22px;font-size:12px;padding:0 3px}
   .plan{margin-bottom:6px}
   .plan-intro{margin:0 0 8px}
