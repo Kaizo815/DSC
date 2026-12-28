@@ -8,7 +8,7 @@ import Segmented from 'antd/es/segmented';
 import Spin from 'antd/es/spin';
 import Select from 'antd/es/select';
 import { ArrowRightOutlined, DownOutlined, SearchOutlined, CloseCircleFilled, PlusOutlined, SwapOutlined, ClockCircleOutlined, StarOutlined, StarFilled } from '@ant-design/icons';
-import { title, elementName, Elements, Picture, TraitLine, duration, nameQuery, nameRank } from './dragon-ui.jsx';
+import { title, rarity, elementName, Elements, Picture, TraitLine, duration, nameQuery, nameRank } from './dragon-ui.jsx';
 import { FavActions, pairKey } from './library.jsx';
 import { FilterPicker } from './filter-picker.jsx';
 
@@ -19,7 +19,7 @@ function TypeIcons({d,lang,model}) {
   })}</span>;
 }
 
-function DragonSelect({value, onChange, model, lang, parent=false, allowed, label, id, onlyNormal=false}) {
+function DragonSelect({value, onChange, model, lang, parent=false, allowed, label, id}) {
   const [elements, setElements] = useState([]);
   const [exact, setExact] = useState(true);
   const [open, setOpen] = useState(false);
@@ -31,9 +31,9 @@ function DragonSelect({value, onChange, model, lang, parent=false, allowed, labe
   const options = useMemo(() => {
     const source = exact ? model.exactAll(elements) : model.all;
     return source.filter(d => (!parent || model.engine.parentIds.has(d.gameId)) &&
-      (!allowed || allowed.has(d.gameId)) && (!onlyNormal || model.status(d.definition)==='normal') &&
+      (!allowed || allowed.has(d.gameId)) &&
       (exact || elements.every(t=>d.definition.types.includes(t))));
-  },[model,parent,allowed,onlyNormal,elements,exact]);
+  },[model,parent,allowed,elements,exact]);
   const matches = useMemo(()=>{
     const q=nameQuery(query);
     if (!q) return options;
@@ -143,7 +143,7 @@ function usePlans(model, id, allowed, level) {
       if (location.protocol==='file:' || typeof Worker === 'undefined') fallback();
       else {
         const reuse = !!idle.current;
-        worker = idle.current || new Worker('./breeding-worker.js?v=20261228-goal');
+        worker = idle.current || new Worker('./breeding-worker.js?v=20261228-sort');
         idle.current = null;
         worker.onmessage = event => {
           if (!active) return;
@@ -192,18 +192,41 @@ function OutcomePreview({ids,model,lang}) {
   </span>;
 }
 
-function Results({ids,target,model,lang,open}) {
+const rarityCodes=['','C','R','SR','UR'];
+const sortOptions=[
+  {label:'按时长 ↑',value:'time',title:'孵化时间从短到长'},
+  {label:'按稀有度 ↓',value:'rarity',title:'稀有度从高到低'},
+];
+
+function Results({ids,target,model,book,open}) {
+  const {lang,offspringSort,setOffspringSort}=book;
+  const rows=useMemo(()=>{
+    // The engine already orders by hatch time. Stable sorting keeps that order within each tier.
+    const list=ids.map(id=>model.byId.get(id));
+    if (offspringSort==='rarity') list.sort((a,b)=>
+      Number(b.gameId===target)-Number(a.gameId===target) || b.definition.rarity-a.definition.rarity);
+    return list;
+  },[ids,target,model,offspringSort]);
   if (!ids.length) return <p className="results muted result-hint">暂无常规后代</p>;
-  return <div className="results"><table className="outcomes">
-    <thead><tr><th>后代名称</th><th>属性</th><th>孵化时间</th></tr></thead>
-    <tbody>{ids.map(id=>{
-      const d=model.byId.get(id);
+  return <div className="results">
+    <div className="offspring-sort between">
+      <span>后代排序</span>
+      <Segmented aria-label="后代排序" options={sortOptions} value={offspringSort} onChange={setOffspringSort}/>
+    </div>
+    <table className="outcomes">
+    <thead><tr><th>后代名称</th><th>属性</th>
+      <th aria-sort={offspringSort==='rarity'?'descending':undefined}>稀有度</th>
+      <th aria-sort={offspringSort==='time'?'ascending':undefined}>孵化时间</th></tr></thead>
+    <tbody>{rows.map(d=>{
+      const id=d.gameId;
       return <tr key={id} data-dragon={id} className={id===target?'goal':''}>
         <td><button className="child" type="button" onClick={()=>open(d)}>
           <Picture lang={lang} d={d}/><span><b>{title(d,lang)}</b>{id===target && <em>目标</em>}
           {d.definition.level>0 && <small>双亲均需 {d.definition.level} 级</small>}</span>
         </button></td>
         <td><TypeIcons d={d} lang={lang} model={model}/></td>
+        <td><abbr className={'rarity rank-'+d.definition.rarity} title={rarity(d,lang)}
+          aria-label={rarity(d,lang)}>{rarityCodes[d.definition.rarity]}</abbr></td>
         <td>{duration(d.seconds)}</td>
       </tr>;
     })}</tbody>
@@ -247,7 +270,7 @@ function Plan({plan,index,target,model,book,level,open,goPair,saved=false}) {
     </div>
     {expanded && <>
       {a===b && <p className="muted result-hint">需两只同名龙</p>}
-      <Results ids={ids} target={plan.target} model={model} lang={lang} open={open}/>
+      <Results ids={ids} target={plan.target} model={model} book={book} open={open}/>
       <div className="plan-end"><Button type="link" size="small" onClick={()=>goPair(a,b,plan.target)}>查看此组合 <ArrowRightOutlined/></Button></div>
     </>}
   </article>;
@@ -361,7 +384,7 @@ function Manual({a,b,target,model,book,level,allowed,open,choose}) {
         <h2>可能的后代 <span>{result.outcomes.length} 种</span></h2>
         <PairStar a={first} b={second} target={result.target} showLabel {...{level,book,model}}/>
       </div>
-      <Results ids={result.outcomes} target={result.target} model={model} lang={lang} open={open}/>
+      <Results ids={result.outcomes} target={result.target} model={model} book={book} open={open}/>
     </div> : <div className="blank"><Empty description="请选择双亲"/></div>}
   </div>;
 }
@@ -371,7 +394,6 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
   const pair=route.name==='pair', saved=route.name==='saved', lang=book.lang;
   const [query,setQuery]=useState('');
   const [scope,setScope]=useState('all'), [full,setFull]=useState(true);
-  const [normal,setNormal]=useState(false);
   const [lastTarget,setLastTarget]=useState(route.target || null);
   const [lastPair,setLastPair]=useState([route.a,route.b,pair?route.target:null]);
   const level=full?15:14;
@@ -395,8 +417,7 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
   };
   const scopeOptions=[{label:'全部亲本',value:'all'},{label:'仅用我的收藏',value:'fav'},
     ...book.groups.map(g=>({label:g.name,value:g.id}))];
-  const target=model.byId.has(route.target) &&
-    (!normal || model.engine.status(model.byId.get(route.target).definition)==='normal') ? route.target : null;
+  const target=model.byId.has(route.target) ? route.target : null;
   return <section className="planner">
     <div className="planner-controls">
       <div className="planner-line">
@@ -406,11 +427,10 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
         {saved ? <Input id="saved-search" size="large" value={query} allowClear prefix={<SearchOutlined/>}
           placeholder="搜索目标龙或亲本" aria-label="搜索目标龙或亲本" onChange={e=>setQuery(e.target.value)}/>
         : !pair && <DragonSelect label="选择目标龙" id="target-dragon"
-          value={target} onChange={selectTarget} lang={lang} model={model} onlyNormal={normal}/>}
+          value={target} onChange={selectTarget} lang={lang} model={model}/>}
         {!saved && <Select className="parent-range" aria-label="可用亲本范围" value={scope} onChange={setScope} options={scopeOptions}/>}
       </div>
       {!saved && <div className="planner-meta">
-        {!pair && <Checkbox checked={normal} onChange={e=>setNormal(e.target.checked)}>只选常规可繁育目标</Checkbox>}
         <Checkbox checked={full} onChange={e=>setFull(e.target.checked)}>双亲均达 15 级</Checkbox>
       </div>}
     </div>

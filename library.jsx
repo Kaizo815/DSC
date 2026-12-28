@@ -10,6 +10,8 @@ const favKey = 'dragon-story-offline-favourites-v1';
 const groupKey = 'dragon-story-favourite-groups-v1';
 const langKey = 'dragon-story-language-v2';
 const pairsKey = 'dragon-story-favourite-pairs-v1';
+const sortKey = 'dragon-story-offspring-sort-v1';
+const sortMode = value => value === 'rarity' ? 'rarity' : 'time';
 export const pairKey = (a,b) => a<=b ? a+'-'+b : b+'-'+a;
 const clean = value => String(value || '').trim().replace(/\s+/g, ' ').slice(0, 30);
 
@@ -35,9 +37,12 @@ function load() {
   const groups = readList(groupKey).filter(g => typeof g?.id === 'string' && typeof g.name === 'string' && clean(g.name))
     .map(g => ({ id:g.id, name:clean(g.name),
       members: [...new Set((Array.isArray(g.members) ? g.members : []).map(String).filter(k => fav.has(k)))] }));
-  let lang = 'en';
-  try { if (localStorage.getItem(langKey) === 'zh') lang = 'zh'; } catch {}
-  return { fav, groups, lang, pairs:loadPairs() };
+  let lang = 'en', offspringSort = 'time';
+  try {
+    if (localStorage.getItem(langKey) === 'zh') lang = 'zh';
+    offspringSort = sortMode(localStorage.getItem(sortKey));
+  } catch {}
+  return { fav, groups, lang, offspringSort, pairs:loadPairs() };
 }
 
 export function useLibrary(notify) {
@@ -48,6 +53,7 @@ export function useLibrary(notify) {
   useEffect(() => {
     const sync = e => {
       if (e.key===pairsKey) setBook(prev=>({...prev,pairs:loadPairs()}));
+      else if (e.key===sortKey) setBook(prev=>({...prev,offspringSort:sortMode(e.newValue)}));
       else if (e.key===null || [favKey, groupKey, langKey].includes(e.key)) setBook(load());
     };
     window.addEventListener('storage', sync);
@@ -60,6 +66,7 @@ export function useLibrary(notify) {
       if (patch.fav) localStorage.setItem(favKey, JSON.stringify([...updated.fav]));
       if (patch.groups) localStorage.setItem(groupKey, JSON.stringify(updated.groups));
       if (patch.lang) localStorage.setItem(langKey, updated.lang);
+      if (patch.offspringSort) localStorage.setItem(sortKey, updated.offspringSort);
       if (patch.pairs) localStorage.setItem(pairsKey, JSON.stringify([...updated.pairs.values()]));
     } catch { notify.warning('浏览器无法保存，当前改动只在本页有效。'); }
   };
@@ -106,6 +113,7 @@ export function useLibrary(notify) {
     return map;
   }, [groups]);
   return { lang, setLang:lang => save({lang}), fav, groups, active, allowed, counts, pairs, togglePair,
+    offspringSort:book.offspringSort, setOffspringSort:offspringSort=>save({offspringSort}),
     scope, setScope, dialog, setDialog, setMember, upsert, remove, toggle };
 }
 

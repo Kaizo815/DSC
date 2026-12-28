@@ -218,12 +218,16 @@ main{flex:1}
 .outcome-group .type-icons{gap:1px}
 .result-button:hover .outcome-group{background:var(--soft)}
 .results{border-top:1px solid var(--line)}
+.offspring-sort{padding:9px 18px;font-size:13px;font-weight:550;color:var(--copy)}
+.offspring-sort .ant-segmented{font-size:13px;font-weight:500}
 .outcomes .type-icons{flex-wrap:wrap;gap:4px}
 .outcomes .type-icons img{width:20px;height:20px}
 .outcomes{table-layout:fixed;border-collapse:collapse;width:100%;text-align:left}
 .outcomes th,.outcomes td{padding:10px 18px;border-bottom:1px solid #eef0f6;vertical-align:middle;font-size:13px}
 .outcomes th{background:#f9faff;color:var(--muted);font-size:12px;font-weight:550}
 .outcomes th:first-child{width:43%}
+.outcomes th:nth-child(3),.outcomes td:nth-child(3){width:16%;text-align:center}
+.outcomes .rarity{display:inline-block;min-width:36px;text-decoration:none}
 .outcomes th:last-child,.outcomes td:last-child{text-align:right;width:17%;font-variant-numeric:tabular-nums;white-space:nowrap}
 .outcomes td:last-child{font-weight:560}
 .outcomes tr.goal{background:#f4f2ff;color:#4f38b9}
@@ -279,7 +283,7 @@ main{flex:1}
   .plan-layout{gap:14px}
   .target-info{padding:16px}
   .outcomes td,.outcomes th{padding:10px 12px}
-  .outcomes th:first-child{width:44%}
+  .offspring-sort{padding:8px 12px}
   .outcomes th:last-child,.outcomes td:last-child{width:19%}
   .right-nav{gap:8px}
 }
@@ -377,9 +381,15 @@ main{flex:1}
   .pair .parent>img,.pair .parent>.missing{width:30px;height:30px;border-radius:6px;padding:0}
   .pair .elements.compact{gap:2px}
   .pair .compact .element img{width:13px;height:13px}
-  .outcomes td,.outcomes th{padding:9px 5px}
-  .outcomes th:first-child,.outcomes td:first-child{width:45%;padding-left:12px}
-  .outcomes th:last-child,.outcomes td:last-child{padding-right:12px;width:22%;font-size:12px}
+  .offspring-sort{font-size:12px;padding:7px 10px}
+  .offspring-sort .ant-segmented{font-size:12px}
+  .outcomes td,.outcomes th{padding:9px 3px}
+  .outcomes th:first-child,.outcomes td:first-child{width:auto;padding-left:10px}
+  .outcomes th:nth-child(2){width:21%}
+  .outcomes th:nth-child(3),.outcomes td:nth-child(3){width:50px}
+  .outcomes th:last-child,.outcomes td:last-child{padding-right:10px;width:68px;font-size:12px}
+  .outcomes .rarity{font-size:11px;line-height:18px;padding:1px 5px;min-width:30px}
+  .outcomes .type-icons{gap:2px}
   .child{gap:5px;font-size:12px}
   .child small{font-size:11px}
   .child img,.child>.missing{display:none}
@@ -408,6 +418,16 @@ main{flex:1}
   .planner-meta .ant-checkbox-wrapper{font-size:12px}
   .manual-parents .parent{flex-direction:row}
   .form small{font-size:10px}
+}
+@media(max-width:380px){
+  .manual-results .results{margin-inline:-12px}
+  .outcomes th:first-child,.outcomes td:first-child{padding-left:6px}
+  .outcomes th:nth-child(2){width:58px}
+  .outcomes th:nth-child(3),.outcomes td:nth-child(3){width:46px}
+  .outcomes th:last-child,.outcomes td:last-child{width:61px;padding-right:6px}
+  .outcomes .rarity{padding-inline:3px}
+  .outcomes .type-icons img{width:16px;height:16px}
+  .offspring-sort .ant-segmented .ant-segmented-item-label{padding-inline:7px}
 }
 @media(max-width:350px){
   .planner-line .ant-segmented{flex-basis:100%}
