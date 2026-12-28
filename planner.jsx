@@ -143,7 +143,7 @@ function usePlans(model, id, allowed, level) {
       if (location.protocol==='file:' || typeof Worker === 'undefined') fallback();
       else {
         const reuse = !!idle.current;
-        worker = idle.current || new Worker('./breeding-worker.js?v=20261228-header');
+        worker = idle.current || new Worker('./breeding-worker.js?v=20261228-dracopedia');
         idle.current = null;
         worker.onmessage = event => {
           if (!active) return;

@@ -33,9 +33,9 @@ main{flex:1}
 .site-bar{background:var(--white);border-bottom:1px solid var(--line)}
 .header-inner,.brand,.nav,.right-nav,.nav-tab,.result-bar,.tools,.filters,.result-left,.newest,.card-head,.card-traits,.card-foot,.elements,.element,.fav-actions,.quick-breed,.incubation,.origin,.picker-top,.picker-bottom,.group-row,.group-form,.detail-actions,.planner-line,.planner-meta,.parent,.pair,.plan-head,.result-button,.plan-end,.child,.dragon-option,.manual-parents,.site-footer{display:flex;align-items:center}
 .header-inner{min-height:74px;gap:clamp(20px,4.2vw,64px)}
-.brand{gap:11px;color:var(--ink);white-space:nowrap}
+.brand{flex-direction:column;gap:1px;color:var(--ink);white-space:nowrap}
 .brand:hover{text-decoration:none}
-.brand h1{font-size:21px;font-weight:730;letter-spacing:-.04em;line-height:1.25}
+.brand img{height:auto}
 #catalog-date{display:block;color:var(--muted);font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums}
 .nav{gap:clamp(12px,2.1vw,36px);align-self:stretch}
 .nav-tab{position:relative;gap:8px;align-self:stretch;white-space:nowrap;padding:0 2px;color:var(--muted);font-size:15px;font-weight:560}
@@ -283,7 +283,7 @@ main{flex:1}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .header-inner{gap:24px}
   .nav{gap:18px}
-  .brand h1{font-size:19px}
+  .brand img{width:160px}
   .nav-tab{font-size:14px;gap:6px}
   .filters{gap:8px}
   .filter-button{min-width:125px}
@@ -411,9 +411,7 @@ main{flex:1}
   .site-footer{font-size:11px;flex-direction:column;text-align:center;gap:4px;padding:18px}
 }
 @media(max-width:410px){
-  .brand{gap:7px}
-  .brand svg{width:30px}
-  .brand h1{font-size:17px}
+  .brand img{width:144px}
   .nav{justify-content:space-between;gap:7px}
   .nav-tab{font-size:13px;gap:5px}
   .card{padding:14px 14px 0}

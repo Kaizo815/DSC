@@ -1,10 +1,10 @@
-const version = '?v=20261228-header';
+const version = '?v=20261228-dracopedia';
 importScripts('./catalog.js' + version);
-const CACHE_NAME = 'dragon-story-shell-v26';
+const CACHE_NAME = 'dragon-story-shell-v27';
 const root = new URL('./', self.location);
 const snapshot = new URL('snapshot.js', root);
 const shell = new Set([
-  'style.css', 'catalog.js', 'app.js', 'planner.js', 'breeding.js', 'breeding-worker.js',
+  'style.css', 'dracopedia.svg', 'dracopedia-d.svg', 'catalog.js', 'app.js', 'planner.js', 'breeding.js', 'breeding-worker.js',
 ].map(file => new URL(file + version, root).href));
 shell.add(new URL('ticket-dragons.js?v=20260727-lang1', root).href);
 
