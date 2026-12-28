@@ -1,4 +1,4 @@
-# Dracopedia
+# DSC
 
 [图鉴](https://kaizo815.github.io/DSC/) · [票券圣殿](https://kaizo815.github.io/DSC/#ticket) · [繁育推荐](https://kaizo815.github.io/DSC/#breed) · [自选双亲](https://kaizo815.github.io/DSC/#pair/131027/1036)
 
