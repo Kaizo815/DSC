@@ -112,7 +112,7 @@ function DragonSelect({value, onChange, model, lang, parent=false, allowed, labe
 const PAGE_SIZE=10;
 const DIAMOND=1006;
 
-function usePlans(model, id, allowed, level) {
+function usePlans(model, id, allowed) {
   const [result, setResult] = useState(null);
   const [next, setNext] = useState(null);
   const idle = useRef(null);
@@ -120,7 +120,7 @@ function usePlans(model, id, allowed, level) {
     idle.current?.terminate();
     idle.current = null;
   }, [model]);
-  const request = useMemo(() => ({model,id,allowed,level}), [model,id,allowed,level]);
+  const request = useMemo(() => ({model,id,allowed}), [model,id,allowed]);
   const page=next?.request===request ? next : null;
   useEffect(() => {
     if (!id) return;
@@ -131,7 +131,7 @@ function usePlans(model, id, allowed, level) {
       const plans=rows ? previous.concat(rows.slice(0,PAGE_SIZE)) : (page ? previous : null);
       setResult({request,page,plans,more:rows ? rows.length>PAGE_SIZE : !!page,failed:!rows});
     };
-    const options = {allowed,level,limit:PAGE_SIZE+1,after:previous.at(-1)?.score};
+    const options = {allowed,limit:PAGE_SIZE+1,after:previous.at(-1)?.score};
     const fallback = () => {
       worker?.terminate();
       timer = setTimeout(() => {
@@ -143,7 +143,7 @@ function usePlans(model, id, allowed, level) {
       if (location.protocol==='file:' || typeof Worker === 'undefined') fallback();
       else {
         const reuse = !!idle.current;
-        worker = idle.current || new Worker('./breeding-worker.js?v=20261228-dracopedia');
+        worker = idle.current || new Worker('./breeding-worker.js?v=20261228-levels');
         idle.current = null;
         worker.onmessage = event => {
           if (!active) return;
@@ -233,24 +233,23 @@ function Results({ids,target,model,book,open}) {
   </table></div>;
 }
 
-function PairStar({a,b,target,level,book,model,showLabel=false}) {
+function PairStar({a,b,target,book,model,showLabel=false}) {
   const saved=book.pairs.has(pairKey(a,b));
   const label=saved?'取消收藏组合':'收藏组合';
   const names=[a,b].map(id=>model.byId.get(id)).filter(Boolean).map(d=>title(d,book.lang)).join(' × ');
   return <button type="button" className="pair-star" aria-pressed={saved}
-    aria-label={label+' '+names} title={label} onClick={()=>book.togglePair(a,b,target,level)}>
+    aria-label={label+' '+names} title={label} onClick={()=>book.togglePair(a,b,target)}>
     {saved?<StarFilled/>:<StarOutlined/>}{showLabel && (saved?'已收藏':'收藏组合')}
   </button>;
 }
 
-function SavedGoal({target,model,lang,level,open}) {
+function SavedGoal({target,model,lang,open}) {
   const goal=model.byId.get(target);
-  const levels=level===15?'双亲均达 15 级':'至少一方低于 15 级';
-  if (!goal) return <div className="saved-info between"><span>自选双亲</span><span>{levels}</span></div>;
+  if (!goal) return <div className="saved-info">自选双亲</div>;
   return <button type="button" className="saved-goal" onClick={()=>open(goal)}
     aria-label={'查看目标龙 '+title(goal,lang)}>
     <Picture d={goal} lang={lang} className="goal-art"/>
-    <span className="between"><span className="goal-label">目标龙</span>{levels}</span>
+    <span className="goal-label">目标龙</span>
     <strong>{title(goal,lang)}</strong>
     <span className="goal-traits">
       <TypeIcons d={goal} lang={lang} model={model}/>
@@ -259,13 +258,13 @@ function SavedGoal({target,model,lang,level,open}) {
   </button>;
 }
 
-function Plan({plan,index,target,model,book,level,open,goPair,saved=false}) {
+function Plan({plan,index,target,model,book,open,goPair,saved=false}) {
   const [expanded,setExpanded] = useState(false);
   const {aId:a,bId:b}=plan;
   const lang=book.lang;
   const ids=plan.outcomes;
   return <article className={'plan' + (expanded?' expanded':'')} data-left={a} data-right={b}>
-    {saved && <SavedGoal {...{target,model,lang,level,open}}/>}
+    {saved && <SavedGoal {...{target,model,lang,open}}/>}
     <div className="plan-head">
       <span className="plan-index">{saved?'双亲':index+1}</span>
       <div className="pair">
@@ -277,7 +276,7 @@ function Plan({plan,index,target,model,book,level,open,goPair,saved=false}) {
         <OutcomePreview ids={ids} model={model} lang={lang}/>
         <b>{ids.length} 种后代</b><DownOutlined rotate={expanded?180:0}/>
       </button>
-      <PairStar {...{a,b,target,level,book,model}}/>
+      <PairStar {...{a,b,target,book,model}}/>
     </div>
     {expanded && <>
       {a===b && <p className="muted result-hint">需两只同名龙</p>}
@@ -287,15 +286,15 @@ function Plan({plan,index,target,model,book,level,open,goPair,saved=false}) {
   </article>;
 }
 
-function Recommended({target,book,model,level,allowed,open,goPair}) {
+function Recommended({target,book,model,allowed,open,goPair}) {
   const d=model.byId.get(target);
   const state=model.engine.status(d?.definition);
-  const valid=!!d && state!=='off' && (d.definition.level||0)<=level;
-  const ranked=usePlans(model,valid?target:null,allowed,level);
+  const valid=!!d && state!=='off';
+  const ranked=usePlans(model,valid?target:null,allowed);
   const diamondPlan=useMemo(()=>{
     if (!valid || target===DIAMOND || (allowed && !allowed.has(DIAMOND))) return null;
-    return model.engine.recommend(target,{level,allowed:new Set([DIAMOND]),limit:1})[0];
-  },[model,target,valid,allowed,level]);
+    return model.engine.recommend(target,{allowed:new Set([DIAMOND]),limit:1})[0];
+  },[model,target,valid,allowed]);
   const [selectedDiamond,setSelectedDiamond]=useState(null);
   const onlyDiamond=!!diamondPlan && selectedDiamond===diamondPlan;
   const plans=onlyDiamond ? [diamondPlan] : ranked.plans;
@@ -322,7 +321,6 @@ function Recommended({target,book,model,level,allowed,open,goPair}) {
         <Elements d={d} lang={lang} model={model}/>
         <div className="between"><TraitLine d={d} lang={lang}/><span><ClockCircleOutlined/> 孵化 {duration(d.seconds)}</span></div>
       </div>
-      {d.definition.level>0 && <p className="attention">双亲均需达到 {d.definition.level} 级。</p>}
       {d.definition.board===2 && <p className="attention">仅限极地区域</p>}
       {!d.definition.noParent && <Button onClick={()=>goPair(target)} block>用作亲本</Button>}
     </aside>
@@ -333,12 +331,12 @@ function Recommended({target,book,model,level,allowed,open,goPair}) {
       </div>
       {state==='off' ? <div className="blank">
         <Empty description={d.definition.noParent?'这条龙无法通过繁育获得，也不能作为亲本。':'这条龙无法通过繁育获得，但可以用作亲本。'}/>
-      </div> : !valid ? <div className="blank"><Empty description="请勾选双亲均达 15 级，查看满足等级条件的组合。"/></div>
+      </div>
       : plans===undefined ? <div className="blank" role="status"><Spin/> 正在查找组合…</div>
       : !plans ? <div className="blank" role="alert">未能获取组合，请重新选择。</div>
       : !plans.length ? <div className="blank"><Empty description={allowed ? '这个范围内没有匹配的亲本，试试全部亲本。' : '未找到符合当前条件的组合。'}/></div>
-      : plans.map((plan,i)=><Plan key={[target,plan.aId,plan.bId,level].join('-')} plan={plan} index={i} target={target}
-          model={model} book={book} level={level} open={open} goPair={goPair}/>)}
+      : plans.map((plan,i)=><Plan key={[target,plan.aId,plan.bId].join('-')} plan={plan} index={i} target={target}
+          model={model} book={book} open={open} goPair={goPair}/>)}
       {!onlyDiamond && ranked.more && <Button className="load-more more-plans" icon={<PlusOutlined/>}
         loading={ranked.loading} onClick={ranked.loadMore}>{ranked.failed?'重试加载':'查看更多组合'}</Button>}
     </div>
@@ -352,22 +350,22 @@ function SavedPairs({book,model,open,choose,query}) {
   const pairs=useMemo(()=>[...book.pairs.values()].reverse().filter(({a,b,target})=>
     !q || [a,b,target].some(id=>model.byId.get(id)?.search.includes(q))),[book.pairs,model,q]);
   const shown=useMemo(()=>pairs.slice(0,limit).map(item=>{
-    const {a,b,level}=item;
+    const {a,b}=item;
     const plan=model.engine.parentIds.has(a) && model.engine.parentIds.has(b)
-      ? model.engine.pairResult(a,b,level,item.target) : null;
+      ? model.engine.pairResult(a,b,undefined,item.target) : null;
     return {...item,plan};
   }),[pairs,limit,model]);
   if (!pairs.length) return <div className="blank"><Empty
     description={book.pairs.size?'没有符合条件的组合':'点击组合旁的星标即可收藏'}/></div>;
   return <div className="saved-plans">
-    {shown.map(({a,b,level,target,plan},index)=>plan
-      ? <Plan key={pairKey(a,b)} saved {...{plan,index,target,model,book,level,open}}
-          goPair={()=>choose(a,b,level,plan.target)}/>
+    {shown.map(({a,b,target,plan},index)=>plan
+      ? <Plan key={pairKey(a,b)} saved {...{plan,index,target,model,book,open}}
+          goPair={()=>choose(a,b,plan.target)}/>
       : <article className="plan" key={pairKey(a,b)}>
-          <SavedGoal {...{target,model,level,open}} lang={book.lang}/>
+          <SavedGoal {...{target,model,open}} lang={book.lang}/>
           <div className="saved-unavailable between">
             <span>{[a,b].map(id=>model.byId.get(id)).filter(Boolean).map(d=>title(d,book.lang)).join(' × ')} · 组合暂不可用</span>
-            <PairStar {...{a,b,target,level,book,model}}/>
+            <PairStar {...{a,b,target,book,model}}/>
           </div>
         </article>)}
     {pairs.length>limit && <Button className="load-more" onClick={()=>setLimit(n=>n+PAGE_SIZE)}
@@ -375,11 +373,11 @@ function SavedPairs({book,model,open,choose,query}) {
   </div>;
 }
 
-function Manual({a,b,target,model,book,level,allowed,open,choose}) {
+function Manual({a,b,target,model,book,allowed,open,choose}) {
   const lang=book.lang;
   const valid=x=>x && (!allowed || allowed.has(x)) && model.engine.parentIds.has(x);
   const first=valid(a)?a:null, second=valid(b)?b:null;
-  const result=useMemo(()=>first && second ? model.engine.pairResult(first,second,level,target) : null,[model,first,second,level,target]);
+  const result=useMemo(()=>first && second ? model.engine.pairResult(first,second,undefined,target) : null,[model,first,second,target]);
   const picker=(id,change,label,num)=><div className="manual-pick">
     <label htmlFor={'parent-'+num}>{label}</label>
     <DragonSelect value={id} onChange={change} model={model} lang={lang} parent allowed={allowed}
@@ -396,7 +394,7 @@ function Manual({a,b,target,model,book,level,allowed,open,choose}) {
     {result ? <div className="manual-results">
       <div className="between manual-heading">
         <h2>可能的后代 <span>{result.outcomes.length} 种</span></h2>
-        <PairStar a={first} b={second} target={result.target} showLabel {...{level,book,model}}/>
+        <PairStar a={first} b={second} target={result.target} showLabel {...{book,model}}/>
       </div>
       <Results ids={result.outcomes} target={result.target} model={model} book={book} open={open}/>
     </div> : <div className="blank"><Empty description="请选择双亲"/></div>}
@@ -407,10 +405,9 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
   const model=useMemo(()=>({...catalog,engine:window.createBreeder(catalog.data)}),[catalog]);
   const pair=route.name==='pair', saved=route.name==='saved', lang=book.lang;
   const [query,setQuery]=useState('');
-  const [scope,setScope]=useState('all'), [full,setFull]=useState(true);
+  const [scope,setScope]=useState('all');
   const [lastTarget,setLastTarget]=useState(route.target || null);
   const [lastPair,setLastPair]=useState([route.a,route.b,pair?route.target:null]);
-  const level=full?15:14;
   const group=book.groups.find(g=>g.id===scope);
   const allowed=useMemo(()=>scope==='fav'?new Set([...book.fav].map(Number))
     :group?new Set(group.members.map(Number)):null,[group,scope,book.fav]);
@@ -424,9 +421,8 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
   },[scope,group]);
   const selectTarget=id=>navigate('breed',id);
   const goPair=(a,b,goal)=>navigate('pair',a,b,goal);
-  const restore=(a,b,savedLevel,goal)=>{
+  const restore=(a,b,goal)=>{
     if (allowed && (!allowed.has(a) || !allowed.has(b))) setScope('all');
-    setFull(savedLevel===15);
     goPair(a,b,goal);
   };
   const scopeOptions=[{label:'全部亲本',value:'all'},{label:'仅用我的收藏',value:'fav'},
@@ -444,12 +440,9 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
           value={target} onChange={selectTarget} lang={lang} model={model}/>}
         {!saved && <Select className="parent-range" aria-label="可用亲本范围" value={scope} onChange={setScope} options={scopeOptions}/>}
       </div>
-      {!saved && <div className="planner-meta">
-        <Checkbox checked={full} onChange={e=>setFull(e.target.checked)}>双亲均达 15 级</Checkbox>
-      </div>}
     </div>
     {saved ? <SavedPairs {...{book,model,open,query}} choose={restore}/>
-      : pair ? <Manual a={route.a} b={route.b} target={route.target} level={level} model={model} allowed={allowed} book={book} open={open} choose={goPair}/>
-      : <Recommended target={target} book={book} model={model} level={level} allowed={allowed} open={open} goPair={goPair}/>}
+      : pair ? <Manual a={route.a} b={route.b} target={route.target} model={model} allowed={allowed} book={book} open={open} choose={goPair}/>
+      : <Recommended target={target} book={book} model={model} allowed={allowed} open={open} goPair={goPair}/>}
   </section>;
 }

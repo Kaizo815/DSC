@@ -39,11 +39,11 @@ function readRoute() {
 }
 
 function Header({page,book,navigate,model,refresh,busy}) {
-  const tabs=[['catalog',<AppstoreOutlined/>,'全部图鉴'],['ticket',<BookOutlined/>,'票券圣殿'],['breed',<ClusterOutlined/>,'繁育推荐']];
+  const tabs=[['catalog',<AppstoreOutlined/>,'图鉴'],['ticket',<BookOutlined/>,'票券圣殿'],['breed',<ClusterOutlined/>,'繁育推荐']];
   return <header className="site-bar">
     <div className="wrap header-inner">
       <a href="#catalog" className="brand" aria-label="Dracopedia 首页" aria-describedby="catalog-date">
-        <h1 lang="en"><img src="dracopedia.svg?v=20261228-dracopedia" alt="Dracopedia" width="180" height="39"/></h1>
+        <h1 lang="en"><img src="dracopedia.svg?v=20261228-levels" alt="Dracopedia" width="180" height="39"/></h1>
         <small id="catalog-date">数据更新 {day(model.data.updated)}</small>
       </a>
       <nav className="nav" aria-label="图鉴栏目">
@@ -64,7 +64,7 @@ function Header({page,book,navigate,model,refresh,busy}) {
 
 function CatalogCard({d,model,book,open,ticket,latest,navigate,priority}) {
   const lang=book.lang, name=title(d,lang), status=model.status(d.definition);
-  const off=status==='off', parent=!d.definition.noParent;
+  const off=status==='off';
   return <article className="card" data-id={d.gameId}>
     <div className="card-head">
       <h2><button type="button" onClick={()=>open(d)}>{ticket?d.ticket+'. ':''}{name}</button></h2>
@@ -80,8 +80,8 @@ function CatalogCard({d,model,book,open,ticket,latest,navigate,priority}) {
     <div className="card-foot">
       <span className="incubation" title="孵化时间"><ClockCircleOutlined/>{duration(d.seconds)}</span>
       {d.source && <a className="origin" href={d.source} target="_blank" rel="noreferrer" aria-label={'在 Fandom 查看 '+name}>Fandom <ExportOutlined/></a>}
-      {off && !parent ? <span className="off-tag">不可繁育</span> : <button type="button" className="quick-breed"
-        onClick={()=>navigate(off?'pair':'breed',d.gameId)}>{off?'用作亲本':'繁育推荐'} <ArrowRightOutlined/></button>}
+      {off ? <span className="off-tag">不可繁育</span> : <button type="button" className="quick-breed"
+        onClick={()=>navigate('breed',d.gameId)}>繁育推荐 <ArrowRightOutlined/></button>}
     </div>
     {latest && d.release>0 && <span className="release-date">{day(d.release)} 发布</span>}
   </article>;
@@ -129,7 +129,7 @@ function Catalog({model,book,filters,update,limit,setLimit,ticket,open,navigate}
     </div>
     <div className="result-bar">
       <div className="result-left">
-        <span id="summary" aria-live="polite">{ticket?'票券圣殿':'全部图鉴'} <b>{list.length.toLocaleString()}</b> 条
+        <span id="summary" aria-live="polite">{ticket?'票券圣殿':'图鉴'} <b>{list.length.toLocaleString()}</b> 条
           <span className="shown"> · 已显示 {shown.length.toLocaleString()} 条</span></span>
         {book.active && <Tag closable onClose={()=>book.setScope('all')}>{book.active.name}</Tag>}
         {elements.map(t=><Tag key={t} closable onClose={()=>update({elements:elements.filter(k=>k!==t)})}>{elementName(t,book.lang,model.data)}</Tag>)}
@@ -163,7 +163,7 @@ const scripts = new Map();
 function loadScript(file) {
   if (!scripts.has(file)) {
     const script=document.createElement('script');
-    script.src='./'+file+'?v=20261228-dracopedia';
+    script.src='./'+file+'?v=20261228-levels';
     scripts.set(file,new Promise((resolve,reject)=>{
       script.onload=resolve;
       script.onerror=()=>{scripts.delete(file);script.remove();reject();};
@@ -266,7 +266,7 @@ function App() {
     <Header {...{page,book,navigate,model,busy}} refresh={()=>refresh()}/>
     <main className="wrap">
       <div className="section-title">
-        <h2>{showPlan?'繁育推荐':page==='ticket'?'票券圣殿':'全部图鉴'}</h2>
+        <h2>{showPlan?'繁育推荐':page==='ticket'?'票券圣殿':'图鉴'}</h2>
         <span className="sr-only" id="refresh-status" role="status">{note}</span>
       </div>
       {showPlan ? <Planner key={model.data.revision} {...{book,model,route,navigate,open}}/>
@@ -276,7 +276,7 @@ function App() {
       <span>非官方粉丝图鉴 · 仅供查阅 · 禁止商业用途</span>
       <a href="https://github.com/Kaizo815/DSC/issues" target="_blank" rel="noreferrer">问题反馈</a>
     </footer>
-    {detail && <DragonDetail {...{detail,book,model}} close={()=>show(null)} goTarget={id=>navigate('breed',id)} goPair={id=>navigate('pair',id)}/>}
+    {detail && <DragonDetail {...{detail,book,model}} close={()=>show(null)} goTarget={id=>navigate('breed',id)}/>}
     {book.dialog && <GroupsDialog book={book}/>}
     <BackTop/>
   </>;

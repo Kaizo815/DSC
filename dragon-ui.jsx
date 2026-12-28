@@ -93,7 +93,7 @@ export function TraitLine({d,lang}) {
   return <span className={'rarity rank-'+d.definition.rarity}>{rarity(d, lang)}</span>;
 }
 
-export function DragonDetail({detail,close,book,model,goTarget,goPair}) {
+export function DragonDetail({detail,close,book,model,goTarget}) {
   const { d, stage } = detail;
   const lang = book.lang, state = model.status(d.definition);
   return <Modal open onCancel={close} footer={null} width={460} centered className="dragon-detail"
@@ -109,7 +109,6 @@ export function DragonDetail({detail,close,book,model,goTarget,goPair}) {
     </p>}
     <div className="detail-actions">
       {d.source && <a className="origin" href={d.source} target="_blank" rel="noreferrer">Fandom <ExportOutlined/></a>}
-      {!d.definition.noParent && <Button onClick={()=>{close();goPair(d.gameId);}}>用作亲本</Button>}
       <Button type="primary" onClick={()=>{close();goTarget(d.gameId);}}>繁育推荐 <ArrowRightOutlined/></Button>
     </div>
   </Modal>;

@@ -26,8 +26,8 @@ function loadPairs() {
   const valid=id=>Number.isSafeInteger(id) && id>0;
   for (const item of readList(pairsKey)) {
     if (!valid(item?.a) || !valid(item.b)) continue;
-    const {a,b,target,level}=item;
-    pairs.set(pairKey(a,b),{a,b,target:valid(target)?target:null,level:level===14?14:15});
+    const {a,b,target}=item;
+    pairs.set(pairKey(a,b),{a,b,target:valid(target)?target:null});
   }
   return pairs;
 }
@@ -70,10 +70,10 @@ export function useLibrary(notify) {
       if (patch.pairs) localStorage.setItem(pairsKey, JSON.stringify([...updated.pairs.values()]));
     } catch { notify.warning('浏览器无法保存，当前改动只在本页有效。'); }
   };
-  const togglePair = (a,b,target,level) => {
+  const togglePair = (a,b,target) => {
     const next=new Map(pairs);
     const key=pairKey(a,b);
-    if (!next.delete(key)) next.set(key,{a,b,target:target||null,level});
+    if (!next.delete(key)) next.set(key,{a,b,target:target||null});
     save({pairs:next});
   };
   const toggle = key => {

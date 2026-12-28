@@ -1,4 +1,4 @@
-importScripts('./catalog.js?v=20261228-dracopedia', './breeding.js?v=20261228-dracopedia');
+importScripts('./catalog.js?v=20261228-levels', './breeding.js?v=20261228-levels');
 
 let calculator;
 self.onmessage = ({ data }) => {

@@ -1,6 +1,6 @@
-const version = '?v=20261228-dracopedia';
+const version = '?v=20261228-levels';
 importScripts('./catalog.js' + version);
-const CACHE_NAME = 'dragon-story-shell-v27';
+const CACHE_NAME = 'dragon-story-shell-v28';
 const root = new URL('./', self.location);
 const snapshot = new URL('snapshot.js', root);
 const shell = new Set([
