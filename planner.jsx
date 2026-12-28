@@ -143,7 +143,7 @@ function usePlans(model, id, allowed, level) {
       if (location.protocol==='file:' || typeof Worker === 'undefined') fallback();
       else {
         const reuse = !!idle.current;
-        worker = idle.current || new Worker('./breeding-worker.js?v=20261227-saved');
+        worker = idle.current || new Worker('./breeding-worker.js?v=20261228-goal');
         idle.current = null;
         worker.onmessage = event => {
           if (!active) return;
@@ -224,7 +224,7 @@ function Plan({plan,index,target,model,book,level,open,goPair,saved=false}) {
   const [expanded,setExpanded] = useState(false);
   const {aId:a,bId:b}=plan;
   const lang=book.lang, goal=model.byId.get(target);
-  const ids=plan.normal.includes(target) ? [target,...plan.normal.filter(id=>id!==target)] : plan.normal;
+  const ids=plan.outcomes;
   return <article className={'plan' + (expanded?' expanded':'')} data-left={a} data-right={b}>
     {saved && <div className="saved-info between">
       {goal ? <button type="button" onClick={()=>open(goal)}>
@@ -247,8 +247,8 @@ function Plan({plan,index,target,model,book,level,open,goPair,saved=false}) {
     </div>
     {expanded && <>
       {a===b && <p className="muted result-hint">需两只同名龙</p>}
-      <Results ids={ids} target={target} model={model} lang={lang} open={open}/>
-      <div className="plan-end"><Button type="link" size="small" onClick={()=>goPair(a,b)}>查看此组合 <ArrowRightOutlined/></Button></div>
+      <Results ids={ids} target={plan.target} model={model} lang={lang} open={open}/>
+      <div className="plan-end"><Button type="link" size="small" onClick={()=>goPair(a,b,plan.target)}>查看此组合 <ArrowRightOutlined/></Button></div>
     </>}
   </article>;
 }
@@ -320,7 +320,7 @@ function SavedPairs({book,model,open,choose,query}) {
   const shown=useMemo(()=>pairs.slice(0,limit).map(item=>{
     const {a,b,level}=item;
     const plan=model.engine.parentIds.has(a) && model.engine.parentIds.has(b)
-      ? model.engine.pairResult(a,b,level) : null;
+      ? model.engine.pairResult(a,b,level,item.target) : null;
     return {...item,plan};
   }),[pairs,limit,model]);
   if (!pairs.length) return <div className="blank"><Empty
@@ -328,7 +328,7 @@ function SavedPairs({book,model,open,choose,query}) {
   return <div className="saved-plans">
     {shown.map(({a,b,level,target,plan},index)=>plan
       ? <Plan key={pairKey(a,b)} saved {...{plan,index,target,model,book,level,open}}
-          goPair={()=>choose(a,b,level)}/>
+          goPair={()=>choose(a,b,level,plan.target)}/>
       : <div className="plan saved-unavailable between" key={pairKey(a,b)}>
           <span>{[a,b].map(id=>model.byId.get(id)).filter(Boolean).map(d=>title(d,book.lang)).join(' × ')} · 组合暂不可用</span>
           <PairStar {...{a,b,target,level,book,model}}/>
@@ -338,11 +338,11 @@ function SavedPairs({book,model,open,choose,query}) {
   </div>;
 }
 
-function Manual({a,b,model,book,level,allowed,open,choose}) {
+function Manual({a,b,target,model,book,level,allowed,open,choose}) {
   const lang=book.lang;
   const valid=x=>x && (!allowed || allowed.has(x)) && model.engine.parentIds.has(x);
   const first=valid(a)?a:null, second=valid(b)?b:null;
-  const result=useMemo(()=>first && second ? model.engine.pairResult(first,second,level) : null,[model,first,second,level]);
+  const result=useMemo(()=>first && second ? model.engine.pairResult(first,second,level,target) : null,[model,first,second,level,target]);
   const picker=(id,change,label,num)=><div className="manual-pick">
     <label htmlFor={'parent-'+num}>{label}</label>
     <DragonSelect value={id} onChange={change} model={model} lang={lang} parent allowed={allowed}
@@ -352,16 +352,16 @@ function Manual({a,b,model,book,level,allowed,open,choose}) {
   return <div className="manual">
     <div className="manual-parents">
       {picker(first,id=>choose(id,second),'第一亲本',1)}
-      <Button shape="circle" aria-label="交换双亲" icon={<SwapOutlined/>} onClick={()=>choose(second,first)}/>
+      <Button shape="circle" aria-label="交换双亲" icon={<SwapOutlined/>} onClick={()=>choose(second,first,target)}/>
       {picker(second,id=>choose(first,id),'第二亲本',2)}
     </div>
     {first && first===second && <p className="attention">需两只同名龙</p>}
     {result ? <div className="manual-results">
       <div className="between manual-heading">
-        <h2>可能的后代 <span>{result.normal.length} 种</span></h2>
-        <PairStar a={first} b={second} showLabel {...{level,book,model}}/>
+        <h2>可能的后代 <span>{result.outcomes.length} 种</span></h2>
+        <PairStar a={first} b={second} target={result.target} showLabel {...{level,book,model}}/>
       </div>
-      <Results ids={result.normal} model={model} lang={lang} open={open}/>
+      <Results ids={result.outcomes} target={result.target} model={model} lang={lang} open={open}/>
     </div> : <div className="blank"><Empty description="请选择双亲"/></div>}
   </div>;
 }
@@ -373,13 +373,13 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
   const [scope,setScope]=useState('all'), [full,setFull]=useState(true);
   const [normal,setNormal]=useState(false);
   const [lastTarget,setLastTarget]=useState(route.target || null);
-  const [lastPair,setLastPair]=useState([route.a,route.b]);
+  const [lastPair,setLastPair]=useState([route.a,route.b,pair?route.target:null]);
   const level=full?15:14;
   const group=book.groups.find(g=>g.id===scope);
   const allowed=useMemo(()=>scope==='fav'?new Set([...book.fav].map(Number))
     :group?new Set(group.members.map(Number)):null,[group,scope,book.fav]);
   useEffect(()=>{
-    if (pair) setLastPair([route.a,route.b]);
+    if (pair) setLastPair([route.a,route.b,route.target]);
     else if (!saved) setLastTarget(route.target || null);
     if (!saved) setQuery('');
   },[route,pair,saved]);
@@ -387,11 +387,11 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
     if (!group && scope!=='all' && scope!=='fav') setScope('all');
   },[scope,group]);
   const selectTarget=id=>navigate('breed',id);
-  const goPair=(a,b)=>navigate('pair',a,b);
-  const restore=(a,b,savedLevel)=>{
+  const goPair=(a,b,goal)=>navigate('pair',a,b,goal);
+  const restore=(a,b,savedLevel,goal)=>{
     if (allowed && (!allowed.has(a) || !allowed.has(b))) setScope('all');
     setFull(savedLevel===15);
-    goPair(a,b);
+    goPair(a,b,goal);
   };
   const scopeOptions=[{label:'全部亲本',value:'all'},{label:'仅用我的收藏',value:'fav'},
     ...book.groups.map(g=>({label:g.name,value:g.id}))];
@@ -415,7 +415,7 @@ export default function Planner({book,model:catalog,route,navigate,open}) {
       </div>}
     </div>
     {saved ? <SavedPairs {...{book,model,open,query}} choose={restore}/>
-      : pair ? <Manual a={route.a} b={route.b} level={level} model={model} allowed={allowed} book={book} open={open} choose={goPair}/>
+      : pair ? <Manual a={route.a} b={route.b} target={route.target} level={level} model={model} allowed={allowed} book={book} open={open} choose={goPair}/>
       : <Recommended target={target} book={book} model={model} level={level} allowed={allowed} open={open} goPair={goPair}/>}
   </section>;
 }

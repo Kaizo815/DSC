@@ -146,9 +146,18 @@
     return result;
   }
 
-  function pairResult(aId, bId, level = 15) {
+  // Keep the regular pool used by ranking separate from the visible list.
+  function withTarget(plan, target) {
+    const outcomes = target ? [target, ...plan.normal.filter(id => id !== target)] : plan.normal;
+    return { ...plan, target, outcomes };
+  }
+
+  function pairResult(aId, bId, level = 15, target = null) {
     const list = reference(aId, bId, level);
-    return { aId, bId, normal: list.filter(isOffspring).map(x => x.id) };
+    const normal = list.filter(isOffspring).map(x => x.id);
+    // Saved pairs and shared links can outlive a recipe or a level change.
+    const match = target && list.some(row => row.id === target) ? target : null;
+    return withTarget({ aId, bId, normal }, match);
   }
 
   function ranking(a, b, childIds, target) {
@@ -336,7 +345,7 @@
         }
       }
     }
-    return best;
+    return best.map(plan => withTarget(plan, target));
   }
 
   return { status, parents, parentIds, children, pairResult, recommend, reference };

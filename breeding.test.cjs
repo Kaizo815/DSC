@@ -102,7 +102,7 @@ test('recommended pairs obey selected parents, omit the target and contain every
   assert.deepEqual(engine.recommend(105020, {level:14}), []);
 });
 
-test('target-only dragons have recipes but never appear in counts, scores or either offspring list', () => {
+test('only the matched target joins the visible list, without changing regular results or scores', () => {
   const targets = engine.children.filter(row => !regular(row));
   assert.ok(targets.some(row => row.end));
   for (const row of targets) {
@@ -113,10 +113,34 @@ test('target-only dragons have recipes but never appear in counts, scores or eit
       assert.ok(raw.some(r => r.id === row.id));
       const ids = raw.filter(regular).map(r => r.id);
       assert.deepEqual(plan.normal,ids);
+      assert.deepEqual(plan.outcomes,[row.id,...ids]);
+      assert.deepEqual(engine.pairResult(plan.aId,plan.bId,15,row.id).outcomes,plan.outcomes);
+      assert.deepEqual(engine.pairResult(plan.aId,plan.bId).outcomes,ids);
       assert.deepEqual(engine.pairResult(plan.aId,plan.bId).normal,ids);
       assert.equal(plan.score[0],ids.length);
     }
   }
+});
+
+test('Neo Capricorn survives a pair link and swaps, while wrong or expired targets stay out', () => {
+  const target=111012;
+  const fixture=end=>createBreeder({...data,rows:data.rows.map(row=>row.id===target
+    ? {...row,flags:8,rank:'ultra_1',end,unavailable:false,rules:[['black'],['green']]} : row)});
+  const active=fixture(data.updated+1);
+  const plans=active.recommend(target,{limit:10});
+  assert.equal(plans.length,10);
+  for (const {aId,bId,outcomes,normal} of plans) {
+    assert.deepEqual(outcomes,[target,...normal]);
+    assert.deepEqual(active.pairResult(bId,aId,15,target).outcomes,outcomes);
+  }
+  const first=active.pairResult(1002,1079,15,target);
+  assert.equal(first.outcomes[0],target);
+  assert.equal(active.pairResult(1001,1001,15,target).target,null);
+  assert.equal(fixture(data.updated).pairResult(1002,1079,15,target).target,null);
+  assert.equal(active.pairResult(1001,1036,14,105020).target,null);
+  const regularTarget=active.pairResult(1001,1003,15,1035);
+  assert.equal(regularTarget.outcomes[0],1035);
+  assert.equal(regularTarget.outcomes.length,regularTarget.normal.length);
 });
 
 test('successive pages preserve order across ties, filters and the final short page', () => {
