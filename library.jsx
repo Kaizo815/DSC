@@ -6,8 +6,8 @@ import Checkbox from 'antd/es/checkbox';
 import Popconfirm from 'antd/es/popconfirm';
 import { StarFilled, StarOutlined, FolderAddOutlined, DeleteOutlined, EditOutlined, PlusOutlined, CheckOutlined } from '@ant-design/icons';
 
-const favKey = 'dragon-story-offline-favourites-v1';
-const groupKey = 'dragon-story-favourite-groups-v1';
+const dragonKeys = ['dragon-story-offline-favourites-v1','dragon-story-favourite-groups-v1'];
+const habitatKeys = ['dragon-story-habitat-favourites-v1','dragon-story-habitat-groups-v1'];
 const langKey = 'dragon-story-language-v2';
 const pairsKey = 'dragon-story-favourite-pairs-v1';
 const sortKey = 'dragon-story-offspring-sort-v1';
@@ -32,7 +32,7 @@ function loadPairs() {
   return pairs;
 }
 
-function load() {
+function load([favKey,groupKey]) {
   const fav = new Set(readList(favKey).map(String));
   const groups = readList(groupKey).filter(g => typeof g?.id === 'string' && typeof g.name === 'string' && clean(g.name))
     .map(g => ({ id:g.id, name:clean(g.name),
@@ -45,8 +45,10 @@ function load() {
   return { fav, groups, lang, offspringSort, pairs:loadPairs() };
 }
 
-export function useLibrary(notify) {
-  const [book, setBook] = useState(load);
+export function useLibrary(notify, habitats=false) {
+  const keys=habitats?habitatKeys:dragonKeys;
+  const [favKey,groupKey]=keys;
+  const [book, setBook] = useState(()=>load(keys));
   const [scope, setScope] = useState('all');
   const [dialog, setDialog] = useState(null);
   const { fav, groups, lang, pairs } = book;
@@ -54,11 +56,11 @@ export function useLibrary(notify) {
     const sync = e => {
       if (e.key===pairsKey) setBook(prev=>({...prev,pairs:loadPairs()}));
       else if (e.key===sortKey) setBook(prev=>({...prev,offspringSort:sortMode(e.newValue)}));
-      else if (e.key===null || [favKey, groupKey, langKey].includes(e.key)) setBook(load());
+      else if (e.key===null || [favKey, groupKey, langKey].includes(e.key)) setBook(load(keys));
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, []);
+  }, [keys]);
   const save = patch => {
     const updated = { ...book, ...patch };
     setBook(updated);
@@ -156,7 +158,7 @@ export function GroupsDialog({book}) {
           <Button type="text" className="group-name" onClick={() => {setScope(g.id);close();}}>{g.name} ({g.members.length})</Button>}
         <Button type="text" icon={<EditOutlined/>} aria-label={'重命名 ' + g.name}
           onClick={() => {edit(g.id);setName(g.name);fail('');}}/>
-        <Popconfirm title={'删除分组“' + g.name + '”？'} description="龙仍会保留在收藏中。" onConfirm={() => {book.remove(g.id);reset();}}>
+        <Popconfirm title={'删除分组“' + g.name + '”？'} description="组内条目仍会保留在收藏中。" onConfirm={() => {book.remove(g.id);reset();}}>
           <Button type="text" danger icon={<DeleteOutlined/>} aria-label={'删除 ' + g.name}/>
         </Popconfirm>
       </div>)}

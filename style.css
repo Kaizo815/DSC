@@ -117,6 +117,26 @@ main{flex:1}
 .quick-breed:hover{text-decoration:underline;text-underline-offset:3px}
 .off-tag,.release-date{font-size:12px;color:var(--muted)}
 .release-date{padding:0 0 12px}
+.release-date.upcoming{color:var(--violet);font-weight:550}
+.detail-info .release-date{padding:0;font-size:inherit}
+.result-left .preview-filter.ant-btn{height:24px;padding-inline:7px;font-size:12px}
+.result-left .preview-filter[aria-pressed=false]{background:var(--soft);color:var(--violet)}
+.result-left .preview-filter[aria-pressed=false]:hover{background:#e5e0ff}
+.habitat-card{contain-intrinsic-block-size:auto 301px}
+.habitat-body{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:clamp(14px,1.5vw,24px);margin-top:auto}
+.habitat-art{display:grid;place-items:center;min-width:0;background:var(--bg);border:1px solid #eff0f6;border-radius:9px;height:144px}
+.habitat-art:hover{border-color:#c2b9f4;background:#f1effe}
+.habitat-art img{width:100%;height:142px;padding:3px}
+.habitat-facts{margin:0;display:grid;gap:12px;color:var(--muted);font-size:13px}
+.habitat-facts div,.habitat-link{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.habitat-facts dd{margin:0;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.habitat-detail .habitat-facts{border-top:1px solid var(--line);font-size:14px;gap:9px;padding:14px 0}
+.habitat-link{border-top:1px solid var(--line);width:100%;padding:11px 0;color:var(--violet)}
+.habitat-link>span:first-child{color:var(--muted);margin-right:auto;white-space:nowrap}
+.habitat-link b{text-align:right}
+.habitat-link:hover b{text-decoration:underline}
+.habitat-detail .detail-info{margin:4px 0 10px}
+.habitat-detail p{margin-bottom:0;font-size:12px}
 .load-more.ant-btn{display:flex;margin:24px auto 0}
 .site-footer{justify-content:center;flex-wrap:wrap;column-gap:24px;row-gap:6px;border-top:1px solid var(--line);padding:22px 0;margin-top:36px;font-size:12px;color:var(--muted)}
 .site-footer a{color:inherit}
@@ -316,7 +336,7 @@ main{flex:1}
   .wrap{width:calc(100% - 28px)}
   .section-title{padding:20px 0 12px}
   .section-title h2{font-size:21px}
-  .nav{gap:18px}
+  .nav{gap:clamp(9px,3vw,18px)}
   .nav-tab{padding:0}
   .nav-tab small{display:none}
   .grid{grid-template-columns:minmax(0,1fr)}
@@ -327,6 +347,10 @@ main{flex:1}
   .choices button img{width:16px;height:16px}
   .card{padding:17px 17px 0}
   .card-traits{margin:10px 0 12px}
+  .habitat-art{height:128px}
+  .habitat-art img{height:126px}
+  .habitat-card .habitat-facts{font-size:12px}
+  .habitat-detail .hero-art,.habitat-detail .hero-art img{min-height:110px;max-height:min(28dvh,220px)}
   .form>span{aspect-ratio:1/1.05;max-height:128px}
   .right-nav .ant-segmented-item-label{min-width:38px}
   #refresh-catalog{width:34px;height:34px;padding:0}
@@ -421,6 +445,15 @@ main{flex:1}
   .planner-line .parent-range{width:115px;font-size:12px}
   .manual-parents .parent{flex-direction:row}
   .form small{font-size:10px}
+}
+@media(max-width:390px){
+  .nav-tab .anticon{display:none}
+  .nav{justify-content:space-around}
+  .result-bar{gap:6px}
+  .result-left{gap:4px}
+  #summary{margin-right:0}
+  .habitat-body{grid-template-columns:1fr 1fr;gap:12px}
+  .habitat-card .card-foot{flex-wrap:wrap;gap:5px}
 }
 @media(max-width:380px){
   .manual-results .results{margin-inline:-12px}

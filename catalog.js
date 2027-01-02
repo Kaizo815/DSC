@@ -18,7 +18,21 @@ const DragonCatalog = (() => {
     return cdn + 'thumb' + id + (numbered ? '-' + stage : '') + '.png';
   }
 
-  function validate(data, previous = []) {
+  const validDate = n => Number.isSafeInteger(n) && n >= 0 && n <= 8640000000000 - 28800;
+  // Archived dragons (notably Panda) already existed even when their configured date is far ahead.
+  const pending = (row, asOf) => !row.slug && row.date > asOf;
+
+  function releaseOrder(asOf) {
+    // Previews lead, nearest first. Existing releases follow, newest first.
+    return (a,b) => {
+      const x=pending(a.definition,asOf), y=pending(b.definition,asOf);
+      if (x!==y) return x?-1:1;
+      const date=d=>d.release>asOf?0:d.release;
+      return (x?a.release-b.release:date(b)-date(a)) || b.gameId-a.gameId;
+    };
+  }
+
+  function validate(data, previous = [], previousHabitats = []) {
     if (data?.schema !== 1 || !Array.isArray(data.rows) || data.rows.length < 3160 ||
         !Number.isSafeInteger(data.updated) || !/^[a-f0-9]{16}$/.test(data.revision) ||
         !data.labels || !data.icons || !data.components?.black || !data.components?.pink ||
@@ -32,8 +46,8 @@ const DragonCatalog = (() => {
     for (const row of data.rows) {
       if (!Number.isSafeInteger(row.id) || row.id <= 0 || seen.has(row.id) ||
           typeof row.name !== 'string' || !row.name || typeof row.zh !== 'string' || !row.zh ||
-          !Number.isInteger(row.rarity) || !ranks[row.rarity] || !Number.isSafeInteger(row.date) || row.date < 0 ||
-          row.date > data.updated || !Number.isSafeInteger(row.seconds) || row.seconds < 0 ||
+          !Number.isInteger(row.rarity) || !ranks[row.rarity] || !validDate(row.date) ||
+          !Number.isSafeInteger(row.seconds) || row.seconds < 0 ||
           !typeList(row.types) || ![1, 2].includes(row.board ?? 1) ||
           (row.level !== undefined && (!Number.isInteger(row.level) || row.level < 0)) ||
           (row.exclusive && !row.rules)) throw Error('Invalid catalog row');
@@ -48,10 +62,23 @@ const DragonCatalog = (() => {
     }
     for (const id of named) if (!seen.has(id)) throw Error('Missing named parent');
     if (previous.some(d => !seen.has(d.gameId ?? d.id))) throw Error('Missing existing dragons');
+    if (!Array.isArray(data.habitats) || !data.habitats.length) throw Error('Missing habitats');
+    const homes = new Set();
+    const positive = n => Number.isSafeInteger(n) && n > 0;
+    for (const h of data.habitats) {
+      if (!positive(h.id) || homes.has(h.id) || !validDate(h.date) ||
+          typeof h.name !== 'string' || !h.name || typeof h.zh !== 'string' || !h.zh ||
+          !(typeList(h.types) || (h.id===4072 && Array.isArray(h.types) && !h.types.length)) ||
+          ![h.level,h.capacity,h.storage,h.size].every(positive) || ![1,2].includes(h.board ?? 1) ||
+          ['base','coins','gold','seconds'].some(k=>k in h && !positive(h[k]))) throw Error('Invalid habitat');
+      homes.add(h.id);
+    }
+    if (previousHabitats.some(h=>!homes.has(h.id)) ||
+        data.habitats.some(h=>h.base && (h.base===h.id || !homes.has(h.base)))) throw Error('Incomplete habitat list');
   }
 
-  function unpack(data, previous = []) {
-    validate(data, previous);
+  function unpack(data, previous = [], previousHabitats = []) {
+    validate(data, previous, previousHabitats);
     return data.rows.map(row => {
       const elements = row.types.map(t => data.labels[t]);
       const forms = {};
@@ -68,6 +95,15 @@ const DragonCatalog = (() => {
         seconds: row.seconds, release: row.date, definition: row,
       };
     });
+  }
+
+  function habitats(data) {
+    return data.habitats.map(row=>({
+      gameId:row.id, name:row.name, nameZh:row.zh, definition:row, release:row.date,
+      search:[row.name,row.zh,row.id].join('\n').toLowerCase(),
+      elementImages:row.types.map(t=>data.icons[data.labels[t]] || ''),
+      image:cdn+'thumb'+row.id+'.png',
+    }));
   }
 
   function breedingStatus(row, updated) {
@@ -112,14 +148,14 @@ const DragonCatalog = (() => {
       const data = parse(await response.text());
       if (data.revision === current.revision) return null;
       if (data.updated < current.updated) throw Error('Stale mirror');
-      const dragons = unpack(data, previous);
+      const dragons = unpack(data, previous, current.habitats);
       return { data, dragons };
     } finally {
       clearTimeout(deadline);
     }
   }
 
-  return { parse, validate, unpack, check, breedingStatus, duration, day, art, stages, exactIndex };
+  return { parse, validate, unpack, habitats, pending, releaseOrder, check, breedingStatus, duration, day, art, stages, exactIndex };
 })();
 
 if (typeof module !== 'undefined') module.exports = DragonCatalog;

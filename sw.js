@@ -1,6 +1,6 @@
-const version = '?v=20261228-levels';
+const version = '?v=20270102-habitats';
 importScripts('./catalog.js' + version);
-const CACHE_NAME = 'dragon-story-shell-v28';
+const CACHE_NAME = 'dragon-story-shell-v29';
 const root = new URL('./', self.location);
 const snapshot = new URL('snapshot.js', root);
 const shell = new Set([
@@ -14,7 +14,7 @@ async function saveSnapshot(cache, response) {
   const current = await cache.match(snapshot);
   const previous = current && DragonCatalog.parse(await current.text());
   if (previous && incoming.updated < previous.updated) throw Error('Stale snapshot');
-  DragonCatalog.validate(incoming, previous?.rows);
+  DragonCatalog.validate(incoming, previous?.rows, previous?.habitats);
   if (previous?.revision !== incoming.revision) await cache.put(snapshot, response.clone());
   return response;
 }
@@ -30,10 +30,18 @@ self.addEventListener('install', event => {
       if (!await matches(index)) throw Error('Inconsistent release');
     }
     const previous = await caches.match(snapshot);
+    const old = previous && DragonCatalog.parse(await previous.clone().text());
+    // v28 snapshots predate habitats. Fetch the complete table on this upgrade.
+    const source = old?.habitats ? previous : await fetch(snapshot, {cache:old ? 'reload' : 'force-cache'});
+    if (old && !old.habitats) {
+      const data = DragonCatalog.parse(await source.clone().text());
+      if (data.updated < old.updated) throw Error('Stale snapshot');
+      DragonCatalog.validate(data,old.rows);
+    }
     await Promise.all([
       cache.put(root,index),
       cache.addAll([...shell].map(url => new Request(url, {cache:'force-cache'}))),
-      saveSnapshot(cache,previous || await fetch(snapshot, {cache:'force-cache'})),
+      saveSnapshot(cache,source),
     ]);
     await self.skipWaiting();
   })());

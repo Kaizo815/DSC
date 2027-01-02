@@ -13,7 +13,10 @@ const sorted = list => list.slice().sort((a, b) => a - b);
 test('current data and explicit exclusions', () => {
   assert.equal(rows.size, data.rows.length);
   for (const row of rows.values()) {
-    assert.ok(row.date <= data.updated);
+    if (row.date > data.updated && !row.slug) {
+      assert.ok(!engine.parentIds.has(row.id));
+      assert.equal(engine.status(row),'off');
+    }
     if (!row.rank || row.unavailable) assert.equal(engine.status(row), 'off');
     if (row.rules) for (const r of row.rules) if (Number.isInteger(r)) assert.ok(rows.has(r));
   }

@@ -7,7 +7,9 @@ import { elementName } from './dragon-ui.jsx';
 
 export function FilterPicker({kind,id=kind,selected,change,options,exact,setExact,model,lang,count,onApply}) {
   const isElement=kind==='element';
-  const empty=isElement?'所有属性':'所有稀有度';
+  const capacity=kind==='capacity';
+  const noun=isElement?'属性':capacity?'容量':'稀有度';
+  const empty='所有'+noun;
   const [open,setOpen]=useState(false);
   useEffect(()=>{
     if (!open) return;
@@ -20,14 +22,14 @@ export function FilterPicker({kind,id=kind,selected,change,options,exact,setExac
     document.addEventListener('keydown',escape);
     return ()=>document.removeEventListener('keydown',escape);
   },[open,id]);
-  const label=key=>isElement?elementName(key,lang,model.data):lang==='zh'?model.ranks.get(key):key;
+  const label=key=>isElement?elementName(key,lang,model.data):capacity?'容纳 '+key+' 条龙':lang==='zh'?model.ranks.get(key):key;
   const toggle=key=>change(selected.includes(key)?selected.filter(v=>v!==key):[...selected,key]);
   const active=selected.length>0;
-  const shown=active?(selected.length===1?label(selected[0]):selected.length+' 种'+(isElement?'属性':'稀有度')):empty;
+  const shown=active?(selected.length===1?label(selected[0]):selected.length+' 种'+noun):empty;
   return <Popover trigger="click" placement="bottomRight" open={open} onOpenChange={setOpen} arrow={false}
-    autoAdjustOverflow={true} destroyOnHidden content={<div className={'picker '+kind+'-picker'} id={id+'-options'}>
+    autoAdjustOverflow={true} destroyOnHidden content={<div className={'picker '+(isElement?'element':'rarity')+'-picker'} id={id+'-options'}>
       <div className="picker-top">
-        {isElement ? <Checkbox id={id+'-exact'} checked={exact} onChange={e=>setExact(e.target.checked)}>完全匹配</Checkbox> : <strong>稀有度</strong>}
+        {isElement ? <Checkbox id={id+'-exact'} checked={exact} onChange={e=>setExact(e.target.checked)}>完全匹配</Checkbox> : <strong>{noun}</strong>}
         <Button type="link" size="small" onClick={()=>change([])} disabled={!active}>清空</Button>
       </div>
       <div className="choices" role="group" aria-label={empty}>

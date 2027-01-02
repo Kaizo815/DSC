@@ -143,7 +143,7 @@ function usePlans(model, id, allowed) {
       if (location.protocol==='file:' || typeof Worker === 'undefined') fallback();
       else {
         const reuse = !!idle.current;
-        worker = idle.current || new Worker('./breeding-worker.js?v=20261228-levels');
+        worker = idle.current || new Worker('./breeding-worker.js?v=20270102-habitats');
         idle.current = null;
         worker.onmessage = event => {
           if (!active) return;
@@ -322,7 +322,7 @@ function Recommended({target,book,model,allowed,open,goPair}) {
         <div className="between"><TraitLine d={d} lang={lang}/><span><ClockCircleOutlined/> 孵化 {duration(d.seconds)}</span></div>
       </div>
       {d.definition.board===2 && <p className="attention">仅限极地区域</p>}
-      {!d.definition.noParent && <Button onClick={()=>goPair(target)} block>用作亲本</Button>}
+      {model.engine.parentIds.has(target) && <Button onClick={()=>goPair(target)} block>用作亲本</Button>}
     </aside>
     <div className="recommendations" ref={recommendations}>
       <div className="plan-intro between"><h2>推荐组合</h2>
@@ -330,7 +330,7 @@ function Recommended({target,book,model,allowed,open,goPair}) {
           onChange={e=>setSelectedDiamond(e.target.checked ? diamondPlan : null)}>只看双原钻</Checkbox>}
       </div>
       {state==='off' ? <div className="blank">
-        <Empty description={d.definition.noParent?'这条龙无法通过繁育获得，也不能作为亲本。':'这条龙无法通过繁育获得，但可以用作亲本。'}/>
+        <Empty description={model.pending(d)?'尚未到配置日期，暂不参与繁育计算。':d.definition.noParent?'这条龙无法通过繁育获得，也不能作为亲本。':'这条龙无法通过繁育获得，但可以用作亲本。'}/>
       </div>
       : plans===undefined ? <div className="blank" role="status"><Spin/> 正在查找组合…</div>
       : !plans ? <div className="blank" role="alert">未能获取组合，请重新选择。</div>

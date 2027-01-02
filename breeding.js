@@ -10,11 +10,11 @@
   const colors = row => row.types.includes('valentine') ? row.types.filter(t => t !== 'valentine') : row.types;
   const board = row => row.board || 1;
   const byId = new Map(data.rows.map(row => [row.id, row]));
-  const parents = data.rows.filter(row => !row.noParent && colors(row).length);
-  const parentIds = new Set(parents.map(x => x.id));
-
   const catalog = typeof DragonCatalog === 'undefined' ? require('./catalog.js') : DragonCatalog;
-  const status = row => catalog.breedingStatus(row, data.updated);
+  const pending = row => catalog.pending(row, data.asOf ?? data.updated);
+  const parents = data.rows.filter(row => !pending(row) && !row.noParent && colors(row).length);
+  const parentIds = new Set(parents.map(x => x.id));
+  const status = row => row && pending(row) ? 'off' : catalog.breedingStatus(row, data.updated);
 
   const children = data.rows.filter(row => status(row) !== 'off');
   // A recipe can be queried as a target without belonging to the regular offspring pool.

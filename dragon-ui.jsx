@@ -32,7 +32,8 @@ export function nameRank(d, query) {
   if (en===query || zh===query || en===query+' dragon') return 0;
   return en.startsWith(query) || zh.startsWith(query) ? 1 : 2;
 }
-export function catalogModel(data, list) {
+export function catalogModel(snapshot, list) {
+  const data = {...snapshot, asOf:Math.max(snapshot.updated, Math.floor(Date.now()/1000))};
   const all = list || DragonCatalog.unpack(data);
   const names = new Map(), byId = new Map();
   for (const d of all) {
@@ -46,12 +47,26 @@ export function catalogModel(data, list) {
     d.ticket = i + 1;
     return d;
   });
-  const types = [...new Set(all.flatMap(d => d.definition.types))]
+  const typesFor = rows => [...new Set(rows.flatMap(d => d.definition.types))]
     .sort((a,b) => data.labels[a].localeCompare(data.labels[b],'en'));
   const ranks = new Map(all.map(d=>[d.rarity, d.rarityZh]));
   const status = row => DragonCatalog.breedingStatus(row, data.updated);
-  return { data, all, tickets, byId, types, ranks, status,
+  const pending = d => DragonCatalog.pending(d.definition, data.asOf);
+  const homes = DragonCatalog.habitats(data);
+  const habitats = {data, all:homes, types:typesFor(homes), pending,
+    byId:new Map(homes.map(h=>[h.gameId,h])), exactAll:DragonCatalog.exactIndex(homes),
+    capacities:[...new Set(homes.map(h=>h.definition.capacity))].sort((a,b)=>a-b)};
+  return { data, all, tickets, byId, types:typesFor(all), ranks, status, habitats, pending,
     exactAll:DragonCatalog.exactIndex(all), exactTickets:DragonCatalog.exactIndex(tickets) };
+}
+
+export function ReleaseDate({d, model, latest=false}) {
+  const future = d.release > model.data.asOf;
+  if (!d.release || (!future && !latest)) return null;
+  const configured = future && (!model.pending(d) || d.release >= Date.UTC(2099,0,1)/1000);
+  return <span className={'release-date'+(future?' upcoming':'')}>
+    {future ? (configured?'配置日期 ':'预计发布 ') : ''}{day(d.release)}{future?'':' 发布'}
+  </span>;
 }
 
 export function Elements({d,lang,model,compact=false}) {
@@ -102,14 +117,15 @@ export function DragonDetail({detail,close,book,model,goTarget}) {
     <div className="between detail-info"><Elements d={d} lang={lang} model={model}/><TraitLine d={d} lang={lang}/></div>
     <div className="between detail-info">
       <span><ClockCircleOutlined/> 孵化 {duration(d.seconds)}</span>
-      {d.release>0 && <span>{day(d.release)} 发布</span>}
+      <ReleaseDate d={d} model={model} latest/>
     </div>
-    {(state==='off' || d.definition.noParent) && <p className="muted">
+    {model.pending(d) ? <p className="muted">尚未到配置日期，暂不参与繁育计算。</p> :
+    (state==='off' || d.definition.noParent) && <p className="muted">
       {[state==='off'?'不可繁育':'',d.definition.noParent?'不可用作亲本':''].filter(Boolean).join(' · ')}
     </p>}
     <div className="detail-actions">
       {d.source && <a className="origin" href={d.source} target="_blank" rel="noreferrer">Fandom <ExportOutlined/></a>}
-      <Button type="primary" onClick={()=>{close();goTarget(d.gameId);}}>繁育推荐 <ArrowRightOutlined/></Button>
+      {!model.pending(d) && <Button type="primary" onClick={()=>{close();goTarget(d.gameId);}}>繁育推荐 <ArrowRightOutlined/></Button>}
     </div>
   </Modal>;
 }
