@@ -1,6 +1,6 @@
-const version = '?v=20270102-habitats';
+const version = '?v=20270102-origins';
 importScripts('./catalog.js' + version);
-const CACHE_NAME = 'dragon-story-shell-v29';
+const CACHE_NAME = 'dragon-story-shell-v30';
 const root = new URL('./', self.location);
 const snapshot = new URL('snapshot.js', root);
 const shell = new Set([
@@ -31,12 +31,13 @@ self.addEventListener('install', event => {
     }
     const previous = await caches.match(snapshot);
     const old = previous && DragonCatalog.parse(await previous.clone().text());
-    // v28 snapshots predate habitats. Fetch the complete table on this upgrade.
-    const source = old?.habitats ? previous : await fetch(snapshot, {cache:old ? 'reload' : 'force-cache'});
-    if (old && !old.habitats) {
+    // Older snapshots can lack habitats or acquisition records.
+    const reuse = old?.habitats && old.rows.every(row=>Array.isArray(row.origins));
+    const source = reuse ? previous : await fetch(snapshot.href + version, {cache:old ? 'reload' : 'force-cache'});
+    if (old && !reuse) {
       const data = DragonCatalog.parse(await source.clone().text());
       if (data.updated < old.updated) throw Error('Stale snapshot');
-      DragonCatalog.validate(data,old.rows);
+      DragonCatalog.validate(data,old.rows,old.habitats);
     }
     await Promise.all([
       cache.put(root,index),

@@ -104,7 +104,7 @@ def public_row(item, original):
         raise ValueError(f"Unexpected board or codex rarity for #{ident}")
     if not re.fullmatch(r"unbreedable|(?:common|rare|super|ultra)_\d", item["rank"]):
         raise ValueError(f"Unknown breeding status for #{ident}")
-    if any(type(item[k]) is not int or item[k] < 0 for k in ("release", "seconds", "level", "flags", "end")):
+    if any(type(item[k]) is not int or item[k] < 0 for k in ("release", "seconds", "level", "flags", "end", "essence")):
         raise ValueError(f"Invalid numeric fields for #{ident}")
     if any(type(item[k]) is not bool for k in ("parent", "exclusive", "unavailable")):
         raise ValueError(f"Malformed breeding flags for #{ident}")
@@ -114,6 +114,19 @@ def public_row(item, original):
     zh = original["nameZh"] if original else name if localized else ZH.get(ident, name)
     row = dict(id=ident, name=english, zh=zh, types=type_names(item["types"]), rarity=item["rarity"],
                seconds=item["seconds"], date=item["release"])
+    origins = item["origins"]
+    if (not isinstance(origins, list) or len(origins) > 12 or
+            any(not isinstance(s, str) or not s.strip() or len(s) > 96 or
+                re.search(r"[\x00-\x1f<>]", s) for s in origins)):
+        raise ValueError(f"Invalid origin for #{ident}")
+    # Ignore spreadsheet serials such as Neo Soccer's "46174".
+    origins = [s for s in origins if not s.isdecimal() and s.casefold() not in ("unknown", "n/a", "未知")]
+    if item["rank"] != "unbreedable" and not item["unavailable"]:
+        origins.append("Breeding")
+    if item["essence"]:
+        row["essence"] = item["essence"]
+        origins.append("Essence")
+    row["origins"] = list(dict.fromkeys(origins))
     if original:
         row["slug"] = original["forms"]["Baby"].split("/")[-1].split("__")[0]
         if original["source"]:

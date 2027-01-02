@@ -36,6 +36,10 @@ test('reject partial or malformed data before replacing the catalog', () => {
   assert.throws(() => catalog.validate({...data, rows:data.rows.slice(1)}, rows));
   assert.throws(() => catalog.validate(bad({id:data.rows[1].id})));
   assert.throws(() => catalog.validate(bad({date:-1})));
+  for (const origins of [undefined, 'Tournament', [''], ['Unknown'], ['X','X'], ['Essence']]) {
+    assert.throws(() => catalog.validate(bad({origins,essence:undefined})));
+  }
+  assert.throws(() => catalog.validate(bad({origins:[],essence:1200})));
   assert.throws(() => catalog.validate({...data,habitats:data.habitats.slice(1)},rows,data.habitats));
   assert.throws(() => catalog.validate({...data,habitats:[{...data.habitats[0],capacity:0}]}));
   assert.throws(() => catalog.validate({...data,habitats:[{...data.habitats[0],base:99999999}]}));
@@ -43,6 +47,24 @@ test('reject partial or malformed data before replacing the catalog', () => {
   assert.throws(() => catalog.validate(bad({rules:[99999999,['green']]})));
   assert.throws(() => catalog.validate(bad({rules:[['blue']]})));
   assert.throws(() => catalog.validate({...data,components:{...data.components,pink:[]}}));
+});
+
+test('filter on any selected source, keeping unlabelled dragons in the full list', () => {
+  const counts=catalog.originCounts(rows);
+  assert.ok(!counts.has('Unknown') && counts.has('Dragon Tales'));
+  const plain={definition:{origins:[]}};
+  assert.ok(catalog.matchesOrigins(plain,[]));
+  assert.ok(!catalog.matchesOrigins(plain,['Tournament']));
+  const moons=rows.filter(d=>d.gameId>=142068 && d.gameId<=142079);
+  assert.equal(moons.length,12);
+  assert.ok(moons.every(d=>catalog.matchesOrigins(d,['Tournament','Prize Tickets'])));
+  assert.ok(!moons.some(d=>catalog.matchesOrigins(d,['Ticket Temple'])));
+  for (const list of [rows,tickets]) {
+    const subset=catalog.originCounts(list);
+    for (const source of ['Dragon Tales','Spell Shop','Ticket Temple','Essence']) {
+      assert.equal(subset.get(source)||0,list.filter(d=>catalog.matchesOrigins(d,[source])).length);
+    }
+  }
 });
 
 test('all previews precede recent releases, including with a filtered list', () => {

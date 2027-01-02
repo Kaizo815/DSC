@@ -13,7 +13,7 @@ import { AppstoreOutlined, BookOutlined, ClusterOutlined, ReloadOutlined, StarOu
   FolderOpenOutlined, SearchOutlined, ClockCircleOutlined, ArrowUpOutlined, ArrowRightOutlined,
   ExportOutlined, PlusOutlined, HomeOutlined } from '@ant-design/icons';
 import { useLibrary, FavActions, GroupsDialog } from './library.jsx';
-import { Elements, Picture, catalogModel, title, TraitLine, DragonDetail, ReleaseDate, day, duration, stages, stageName, elementName, nameQuery, nameRank } from './dragon-ui.jsx';
+import { Elements, Picture, catalogModel, title, TraitLine, DragonDetail, ReleaseDate, day, duration, stages, stageName, elementName, nameQuery, nameRank, Origins, originName } from './dragon-ui.jsx';
 import { HabitatCard, HabitatDetail } from './habitat-ui.jsx';
 import { FilterPicker } from './filter-picker.jsx';
 
@@ -30,7 +30,7 @@ const theme = {
   components:{ Button:{primaryShadow:'none',defaultShadow:'none'}, Modal:{borderRadiusLG:16},
     Segmented:{trackBg:'#eef0f7',itemSelectedColor:'#4d37ae'}, Popover:{borderRadiusLG:12} },
 };
-const defaultFilters={search:'',elements:[],exact:true,values:[],latest:false,previews:false};
+const defaultFilters={search:'',elements:[],exact:true,values:[],origins:[],ticketOrigins:[],latest:false,previews:false};
 function readRoute() {
   const [name,first,second,goal] = location.hash.slice(1).split('/');
   if (name==='breed') return {name,target:Number(first)||null};
@@ -45,7 +45,7 @@ function Header({page,book,navigate,model,refresh,busy}) {
   return <header className="site-bar">
     <div className="wrap header-inner">
       <a href="#catalog" className="brand" aria-label="Dracopedia 首页" aria-describedby="catalog-date">
-        <h1 lang="en"><img src="dracopedia.svg?v=20270102-habitats" alt="Dracopedia" width="180" height="39"/></h1>
+        <h1 lang="en"><img src="dracopedia.svg?v=20270102-origins" alt="Dracopedia" width="180" height="39"/></h1>
         <small id="catalog-date">数据更新 {day(model.data.updated)}</small>
       </a>
       <nav className="nav" aria-label="图鉴栏目">
@@ -79,6 +79,7 @@ function CatalogCard({d,model,book,open,ticket,latest,navigate,priority}) {
         aria-label={'放大查看 '+name+' '+stageName(i,lang)}>
         <span><Picture d={d} lang={lang} stage={i} priority={priority}/></span><small>{stageName(i,lang)}</small>
       </button>)}</div>
+    <Origins d={d} lang={lang}/>
     <div className="card-foot">
       <span className="incubation" title="孵化时间"><ClockCircleOutlined/>{duration(d.seconds)}</span>
       {d.source && <a className="origin" href={d.source} target="_blank" rel="noreferrer" aria-label={'在 Fandom 查看 '+name}>Fandom <ExportOutlined/></a>}
@@ -91,10 +92,13 @@ function CatalogCard({d,model,book,open,ticket,latest,navigate,priority}) {
 
 function Catalog({model,book,filters,update,limit,setLimit,ticket,habitats,open,navigate}) {
   const {search,elements,values,exact,latest,previews}=filters;
+  const originKey=ticket?'ticketOrigins':'origins';
+  const origins=filters[originKey];
+  const setOrigins=v=>update({[originKey]:v});
   const Card=habitats?HabitatCard:CatalogCard;
   const noun=habitats?'栖息地':'龙', unit=habitats?'个':'条';
   const isFav=book.scope==='fav';
-  const dirty=!!(search || elements.length || values.length || book.scope!=='all' || (!ticket && previews));
+  const dirty=!!(search || elements.length || values.length || origins.length || book.scope!=='all' || (!ticket && previews));
   const {list,upcoming}=useMemo(()=>{
     const keyword=habitats?search.trim().toLowerCase():nameQuery(search);
     const idSearch=habitats && /^\d+$/.test(keyword);
@@ -103,6 +107,7 @@ function Catalog({model,book,filters,update,limit,setLimit,ticket,habitats,open,
     const matches=rows.filter(d=>
       (!book.allowed || book.allowed.has(String(d.gameId))) &&
       (!values.length || values.includes(habitats?d.definition.capacity:d.rarity)) &&
+      (habitats || DragonCatalog.matchesOrigins(d,origins)) &&
       (exact || elements.every(t=>d.definition.types.includes(t))) &&
       (!keyword || (idSearch ? d.gameId===Number(keyword) : d.search.includes(keyword))));
     const future=matches.filter(model.pending);
@@ -110,8 +115,8 @@ function Catalog({model,book,filters,update,limit,setLimit,ticket,habitats,open,
     if (!ticket && (latest || previews)) list.sort(DragonCatalog.releaseOrder(model.data.asOf));
     else if (!ticket && keyword) list.sort((a,b)=>nameRank(a,keyword)-nameRank(b,keyword));
     return {list,upcoming:future.length};
-  },[ticket,habitats,model,search,elements,values,exact,latest,previews,book.allowed]);
-  const clear=()=>{update({...defaultFilters,latest,exact});book.setScope('all');};
+  },[ticket,habitats,model,search,elements,values,origins,exact,latest,previews,book.allowed]);
+  const clear=()=>{update({search:'',elements:[],values:[],[originKey]:[],previews:false});book.setScope('all');};
   const [ready,setReady]=useState(false);
   useEffect(()=>{
     // Give visible images a head start, then let the browser load nearby rows lazily.
@@ -120,7 +125,7 @@ function Catalog({model,book,filters,update,limit,setLimit,ticket,habitats,open,
   },[]);
   const shown=list.slice(0,ready ? limit : Math.min(limit,firstScreen));
   return <section className="catalog">
-    <div className="tools">
+    <div className={habitats?'tools':'tools dragon-tools'}>
       <Input id="search" value={search} allowClear prefix={<SearchOutlined/>}
         aria-label={habitats?'搜索栖息地':'搜索图鉴'} placeholder={habitats?'搜索栖息地中英文名或编号':'搜索中英文龙名'} onChange={e=>update({search:e.target.value})}/>
       <div className="filters">
@@ -128,6 +133,8 @@ function Catalog({model,book,filters,update,limit,setLimit,ticket,habitats,open,
           change={v=>update({elements:v})} exact={exact} setExact={v=>update({exact:v})}/>
         <FilterPicker kind={habitats?'capacity':'rarity'} model={model} lang={book.lang} options={habitats?model.capacities:[...model.ranks.keys()].sort((a,b)=>['Common','Rare','Super Rare','Ultra Rare'].indexOf(a)-['Common','Rare','Super Rare','Ultra Rare'].indexOf(b))}
           selected={values} change={v=>update({values:v})}/>
+        {!habitats && <FilterPicker key={originKey} kind="origin" lang={book.lang} options={model[originKey]}
+          selected={origins} change={setOrigins}/>}
         <Button id="favorites-toggle" className={isFav?'active':''} aria-pressed={isFav}
           icon={isFav?<StarFilled/>:<StarOutlined/>} onClick={()=>{book.setScope(isFav?'all':'fav');setLimit(60);}}>收藏 {book.fav.size}</Button>
         <Button id="favourite-group-toggle" className={book.active?'active':''} icon={<FolderOpenOutlined/>}
@@ -143,6 +150,8 @@ function Catalog({model,book,filters,update,limit,setLimit,ticket,habitats,open,
         {book.active && <Tag closable onClose={()=>book.setScope('all')}>{book.active.name}</Tag>}
         {elements.map(t=><Tag key={t} closable onClose={()=>update({elements:elements.filter(k=>k!==t)})}>{elementName(t,book.lang,model.data)}</Tag>)}
         {values.map(r=><Tag key={r} closable onClose={()=>update({values:values.filter(k=>k!==r)})}>{habitats?'容纳 '+r+' 条龙':book.lang==='zh'?model.ranks.get(r):r}</Tag>)}
+        {origins.map(o=><Tag key={'origin-'+o} className="origin-tag" closable
+          onClose={()=>setOrigins(origins.filter(k=>k!==o))}>{originName(o,book.lang)}</Tag>)}
         {dirty && <Button size="small" type="link" onClick={clear}>清空筛选</Button>}
       </div>
       {!ticket && <label className="newest"><Switch id="newest-first" size="small" checked={latest} onChange={v=>update({latest:v})}/> 最新发布优先</label>}
@@ -172,7 +181,7 @@ const scripts = new Map();
 function loadScript(file) {
   if (!scripts.has(file)) {
     const script=document.createElement('script');
-    script.src='./'+file+'?v=20270102-habitats';
+    script.src='./'+file+'?v=20270102-origins';
     scripts.set(file,new Promise((resolve,reject)=>{
       script.onload=resolve;
       script.onerror=()=>{scripts.delete(file);script.remove();reject();};
@@ -242,7 +251,8 @@ function App() {
       const n=next.all.length-model.all.length;
       const added=next.habitats.all.length-model.habitats.all.length;
       setModel(next);
-      setFilters(f=>({...f,elements:f.elements.filter(t=>next.types.includes(t))}));
+      setFilters(f=>({...f,elements:f.elements.filter(t=>next.types.includes(t)),
+        origins:f.origins.filter(o=>next.origins.has(o)),ticketOrigins:f.ticketOrigins.filter(o=>next.ticketOrigins.has(o))}));
       setHomeFilters(f=>({...f,elements:f.elements.filter(t=>next.habitats.types.includes(t)),
         values:f.values.filter(v=>next.habitats.capacities.includes(v))}));
       show(null);

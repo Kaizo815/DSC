@@ -57,7 +57,39 @@ export function catalogModel(snapshot, list) {
     byId:new Map(homes.map(h=>[h.gameId,h])), exactAll:DragonCatalog.exactIndex(homes),
     capacities:[...new Set(homes.map(h=>h.definition.capacity))].sort((a,b)=>a-b)};
   return { data, all, tickets, byId, types:typesFor(all), ranks, status, habitats, pending,
+    origins:DragonCatalog.originCounts(all), ticketOrigins:DragonCatalog.originCounts(tickets),
     exactAll:DragonCatalog.exactIndex(all), exactTickets:DragonCatalog.exactIndex(tickets) };
+}
+
+export const originLabels = new Map([
+  ['Dragon Tales','Tales'],['Leaderboard','世界赛'],['World Event','社区活动'],
+  ['Prize Tickets','转盘奖券'],['Ticket Temple','票券圣殿'],['Spell Shop','法术商店'],
+  ['Breeding','繁育'],['Tournament','锦标赛'],['Essence','精华兑换'],
+  ['Spin Wheel','幸运转盘'],['Mining','采矿'],['Quest Reward','任务奖励'],
+  ['Coin Market','银币购买'],['Trade Tickets','交易票券'],
+]);
+export function originName(key,lang) {
+  if (originLabels.has(key)) return lang==='zh'?originLabels.get(key):key;
+  return key.replace(/^“(.+)”龙族传说$/,'$1').replace(/^《?龙族故事：(.+?)》?$/,'$1')
+    .replace(/^Dragon Tales: /,'').replace(/(?:排行榜活动|排行榜|世界活动| Leaderboard| World Event)$/,'');
+}
+
+export function Origins({d,lang,detail=false}) {
+  const {origins,essence}=d.definition;
+  if (!origins.length) return null;
+  return <div className={'acquisition'+(detail?' acquisition-detail':'')}>
+    <span>获取来源</span>
+    <div>{origins.map(key=><span key={key} className={['Dragon Tales','Leaderboard','World Event'].includes(key)?'event-kind':undefined}>{originName(key,lang)}
+      {key==='Essence' && ' × '+essence.toLocaleString('en-US')}</span>)}</div>
+    {detail && <p className="muted">
+      {origins.includes('Dragon Tales') && 'Tales 包括章节奖励和活动中需要打造或繁育的龙。'}
+      {origins.includes('Leaderboard') && '世界赛（Leaderboard）按积分和排名发放奖励。'}
+      {origins.includes('World Event') && '社区活动（World Event）通过收集活动物品解锁奖励。'}
+      {origins.includes('Prize Tickets') && '奖券来自幸运转盘，兑换请查看当期法术商店。'}
+      {origins.includes('Ticket Temple') && '在票券圣殿使用冒险票券兑换。'}
+      来源包含历史记录和预告，实际开放情况以游戏内为准。
+    </p>}
+  </div>;
 }
 
 export function ReleaseDate({d, model, latest=false}) {
@@ -115,6 +147,7 @@ export function DragonDetail({detail,close,book,model,goTarget}) {
     title={<div className="between"><span>{title(d,lang)}</span><FavActions book={book} dragon={d}/></div>}>
     <Portrait d={d} lang={lang} initial={stage}/>
     <div className="between detail-info"><Elements d={d} lang={lang} model={model}/><TraitLine d={d} lang={lang}/></div>
+    <Origins d={d} lang={lang} detail/>
     <div className="between detail-info">
       <span><ClockCircleOutlined/> 孵化 {duration(d.seconds)}</span>
       <ReleaseDate d={d} model={model} latest/>

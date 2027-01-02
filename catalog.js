@@ -22,6 +22,18 @@ const DragonCatalog = (() => {
   // Archived dragons (notably Panda) already existed even when their configured date is far ahead.
   const pending = (row, asOf) => !row.slug && row.date > asOf;
 
+  function originCounts(list) {
+    const counts=new Map();
+    for (const d of list) {
+      for (const source of d.definition.origins) counts.set(source,(counts.get(source)||0)+1);
+    }
+    return counts;
+  }
+
+  function matchesOrigins(d, selected) {
+    return !selected.length || selected.some(source=>d.definition.origins.includes(source));
+  }
+
   function releaseOrder(asOf) {
     // Previews lead, nearest first. Existing releases follow, newest first.
     return (a,b) => {
@@ -44,6 +56,13 @@ const DragonCatalog = (() => {
     const seen = new Set();
     const named = new Set();
     for (const row of data.rows) {
+      const {origins,essence}=row;
+      if (!Array.isArray(origins) || origins.length>14 ||
+          new Set(origins).size!==origins.length || origins.includes('Unknown') ||
+          origins.some(s=>typeof s!=='string' || !s.trim() || s.length>96 || /[\x00-\x1f<>]/.test(s)) ||
+          (origins.includes('Essence') ? !Number.isSafeInteger(essence) || essence<=0 : essence!==undefined)) {
+        throw Error('Invalid acquisition source');
+      }
       if (!Number.isSafeInteger(row.id) || row.id <= 0 || seen.has(row.id) ||
           typeof row.name !== 'string' || !row.name || typeof row.zh !== 'string' || !row.zh ||
           !Number.isInteger(row.rarity) || !ranks[row.rarity] || !validDate(row.date) ||
@@ -155,7 +174,8 @@ const DragonCatalog = (() => {
     }
   }
 
-  return { parse, validate, unpack, habitats, pending, releaseOrder, check, breedingStatus, duration, day, art, stages, exactIndex };
+  return { parse, validate, unpack, habitats, pending, releaseOrder, check, breedingStatus, duration, day, art, stages, exactIndex,
+    originCounts, matchesOrigins };
 })();
 
 if (typeof module !== 'undefined') module.exports = DragonCatalog;

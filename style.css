@@ -63,6 +63,8 @@ main{flex:1}
 .filter-button .anticon-down{margin-left:auto;font-size:11px;color:var(--muted)}
 .filter-button>span:nth-last-child(2){overflow:hidden;text-overflow:ellipsis}
 #rarity-toggle{min-width:135px}
+.dragon-tools .filter-button{max-width:164px}
+.dragon-tools .filters{min-width:0}
 #favorites-toggle .anticon-star{color:#ae6c08}
 .picker{max-width:calc(100vw - 80px);width:480px}
 .rarity-picker{width:294px}
@@ -71,6 +73,12 @@ main{flex:1}
 .picker-bottom{border-top:1px solid var(--line);padding:10px 0 0;color:var(--muted);font-size:12px}
 .choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-height:min(350px,48vh);overflow:auto;padding:3px 4px 10px 3px}
 .rarity-picker .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+.origin-picker .choices{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:9px;min-height:84px;align-content:start;overscroll-behavior:contain}
+.origin-picker .ant-input-prefix,.origin-choice small{color:var(--muted)}
+.origin-choice small{margin-left:auto;font-variant-numeric:tabular-nums}
+.origin-picker .origin-choice .anticon{margin-left:0}
+.origin-picker .picker-empty{grid-column:1/-1}
+.result-left .origin-tag{white-space:normal;overflow-wrap:anywhere;max-width:100%}
 .choices button{display:flex;align-items:center;gap:6px;font-size:13px;text-align:left;min-height:36px;border-radius:7px;border:1px solid #e6e9f1;padding:6px 8px;line-height:1.3}
 .choices button img{width:18px;height:18px}
 .choices button:hover,.choices button.chosen{color:#4b34b2;background:var(--soft);border-color:#b8adf1}
@@ -107,6 +115,14 @@ main{flex:1}
 .form img{width:100%;height:100%;min-height:0;max-height:116px;padding:3px}
 .form:hover span{border-color:#c2b9f4;background:#f1effe}
 .form small{font-size:11px}
+.acquisition{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:10px;font-size:12px;line-height:1.65;color:var(--copy);padding:11px 0 9px}
+.acquisition>span{color:var(--muted)}
+.acquisition>div{overflow-wrap:anywhere}
+.acquisition>div>span+span::before{content:'·';color:#858ea5;margin:0 6px}
+.acquisition .event-kind{font-weight:600;color:var(--violet)}
+.acquisition+.card-foot{margin-top:auto}
+.acquisition-detail{font-size:14px;border-block:1px solid var(--line);padding:12px 0}
+.acquisition-detail p{grid-column:1/-1;margin:6px 0 0;font-size:12px}
 .missing{font-size:11px;color:var(--muted)}
 .card-foot{border-top:1px solid #edf0f5;min-height:48px;gap:14px;margin-top:13px;font-size:13px}
 .incubation{gap:6px;white-space:nowrap;color:var(--copy);font-variant-numeric:tabular-nums;font-weight:550}
@@ -298,6 +314,10 @@ main{flex:1}
   .card-foot{gap:10px}
 }
 @media(max-width:1060px){
+  .dragon-tools{flex-wrap:wrap;gap:10px}
+  .dragon-tools .ant-input-affix-wrapper{flex-basis:100%}
+  .dragon-tools .filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
+  .dragon-tools .filters #favourite-group-toggle,.dragon-tools .filters .ant-btn,.dragon-tools #rarity-toggle{min-width:0;max-width:none;padding-inline:9px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .header-inner{gap:24px}
   .nav{gap:18px}
@@ -341,6 +361,11 @@ main{flex:1}
   .nav-tab small{display:none}
   .grid{grid-template-columns:minmax(0,1fr)}
   .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dragon-tools .filters{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .dragon-tools .filters .ant-btn{grid-column:span 3}
+  .dragon-tools .filters .filter-button{grid-column:span 2}
+  .origin-picker .choices{max-height:clamp(115px,100dvh - 445px,310px)}
+  .origin-picker input.ant-input{font-size:16px}
   .tools{padding:12px}
   .choices{grid-template-columns:repeat(2,minmax(0,1fr));max-height:min(350px,48vh);max-height:clamp(110px,100dvh - 450px,350px)}
   .choices button{padding-inline:6px;gap:4px;font-size:12px}
@@ -431,6 +456,8 @@ main{flex:1}
   .site-footer{font-size:11px;flex-direction:column;text-align:center;gap:4px;padding:18px}
 }
 @media(max-width:410px){
+  .dragon-tools .filters .filter-button,.dragon-tools #rarity-toggle{font-size:13px;gap:4px;padding-inline:6px}
+  .dragon-tools .filter-button .anticon-filter,.dragon-tools .filter-button>img{display:none}
   .brand img{width:144px}
   .nav{justify-content:space-between;gap:7px}
   .nav-tab{font-size:13px;gap:5px}
