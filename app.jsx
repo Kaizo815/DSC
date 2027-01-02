@@ -45,7 +45,7 @@ function Header({page,book,navigate,model,refresh,busy}) {
   return <header className="site-bar">
     <div className="wrap header-inner">
       <a href="#catalog" className="brand" aria-label="Dracopedia 首页" aria-describedby="catalog-date">
-        <h1 lang="en"><img src="dracopedia.svg?v=20270102-origins" alt="Dracopedia" width="180" height="39"/></h1>
+        <h1 lang="en"><img src="dracopedia.svg?v=20270102-storage" alt="Dracopedia" width="180" height="39"/></h1>
         <small id="catalog-date">数据更新 {day(model.data.updated)}</small>
       </a>
       <nav className="nav" aria-label="图鉴栏目">
@@ -181,7 +181,7 @@ const scripts = new Map();
 function loadScript(file) {
   if (!scripts.has(file)) {
     const script=document.createElement('script');
-    script.src='./'+file+'?v=20270102-origins';
+    script.src='./'+file+'?v=20270102-storage';
     scripts.set(file,new Promise((resolve,reject)=>{
       script.onload=resolve;
       script.onerror=()=>{scripts.delete(file);script.remove();reject();};

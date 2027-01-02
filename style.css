@@ -146,6 +146,8 @@ main{flex:1}
 .habitat-facts{margin:0;display:grid;gap:12px;color:var(--muted);font-size:13px}
 .habitat-facts div,.habitat-link{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .habitat-facts dd{margin:0;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.habitat-card .habitat-facts div{flex-direction:column;gap:3px}
+.habitat-card .habitat-facts dd{font-size:20px}
 .habitat-detail .habitat-facts{border-top:1px solid var(--line);font-size:14px;gap:9px;padding:14px 0}
 .habitat-link{border-top:1px solid var(--line);width:100%;padding:11px 0;color:var(--violet)}
 .habitat-link>span:first-child{color:var(--muted);margin-right:auto;white-space:nowrap}

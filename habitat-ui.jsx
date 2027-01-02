@@ -27,8 +27,6 @@ function price(h) {
 function Facts({h,detail=false}) {
   return <dl className="habitat-facts">
     <div><dt>储量上限</dt><dd>{h.storage.toLocaleString('en-US')}</dd></div>
-    <div><dt>占地</dt><dd>{h.size} × {h.size}</dd></div>
-    <div><dt>解锁等级</dt><dd>{h.level===1000?'待确认':h.level+' 级'}</dd></div>
     {detail && <>
       <div><dt>{h.base?'升级参考价':'参考价'}</dt><dd>{price(h)}</dd></div>
       {!!h.seconds && <div><dt>建造时间</dt><dd>{duration(h.seconds)}</dd></div>}
